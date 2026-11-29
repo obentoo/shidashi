@@ -63,7 +63,9 @@ GpgError: Any = try_import("shidashi.gpgsign", "GpgError")
 FPR = "0123456789ABCDEF0123456789ABCDEF01234567"
 STRANGER = "FEDCBA9876543210FEDCBA9876543210FEDCBA98"
 GEN = "20260823T153057Z"
-LATEST = "20261018T124555Z"
+# Far in the future so it stays newer than any real seeds/stage3.toml pin: a dated value
+# became older than the pin on the 2026-11-29 re-pin and the "newer" report went silent.
+LATEST = "20991231T000000Z"
 DAY = "2026.10.25"
 KEY_FILE = "bentoo-release-key.asc"
 
