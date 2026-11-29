@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-11-29
+
+A worker takes a second disk for the writes it can lose and turns its swap on at boot, a
+worker medium can be re-issued with the same identity, and the pins move to 2026-11-22.
+
 ### Added
 
 - **`shidashi worker provision NAME --iso PATH --keep-identity`: a new worker image, the
@@ -37,6 +42,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   and every scratch path; the bytes bound for a scratch path count against the scratch disk
   (distfiles and ccache together: they are one disk), everything else against the work disk.
   Without a scratch disk nothing changes.
+- **The pins move to 2026-11-22.** `::gentoo` 20261122 (the newest the 7-day cooldown
+  allows), `::bentoo` 5dbab02 (the last commit of that UTC day) and stage3 20261122T164601Z
+  for both inits. The previous stage3, 20260823T153057Z, had rotated off the mirror: a host
+  without it cached could no longer seed any build (404). (#11)
+- **Dependencies refreshed** to their latest minor and patch releases: pydantic 2.14.4,
+  typer 0.29.2, ruff 0.17.6 and their companions. (#7)
 
 ## [0.5.0] - 2026-11-18
 
@@ -729,7 +740,8 @@ stage by stage.
   overlays are pinned; a generation fingerprint keeps binpkgs of two toolchains apart;
   every run leaves an audit trail.
 
-[Unreleased]: https://github.com/obentoo/shidashi/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/obentoo/shidashi/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/obentoo/shidashi/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/obentoo/shidashi/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/obentoo/shidashi/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/obentoo/shidashi/compare/v0.2.0...v0.3.0
