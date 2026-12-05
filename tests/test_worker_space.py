@@ -61,6 +61,45 @@ def _fork(gen: str, stage: str, *, key: str | None = None) -> str:
     return f"v3-systemd-{gen}-{pins}-{bk}-{stage}.tar"
 
 
+#: rsync before 3.4.4 -- and the 3.2.8 LTS that Ubuntu 24.04 ships -- in front of the
+#: fake: a --dry-run of one file whose parent directory does not exist yet fails, as
+#: the real receiver does when it cannot chdir there (upstream #880). Whatever rsync
+#: the host has, a measurement that hits this fails the same way.
+_OLD_RECEIVER = """#!/bin/sh
+dry=0
+server=0
+for a in "$@"; do
+  last="$a"
+  case "$a" in
+    --dry-run) dry=1;;
+    --server) server=1;;
+  esac
+done
+if [ "$dry" = 1 ] && [ "$server" = 0 ]; then
+  case "$last" in
+    */|*:*) ;;
+    *)
+      parent=$(dirname -- "$last")
+      if [ ! -d "$parent" ]; then
+        echo "rsync: [Receiver] change_dir#3 \"$parent\" failed: No such file or directory (2)" >&2
+        exit 3
+      fi;;
+  esac
+fi
+exec "{next}" "$@"
+"""
+
+
+@pytest.fixture
+def old_receiver(fw: FakeWorker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """Put :data:`_OLD_RECEIVER` first on PATH, before the guard of :func:`fw`."""
+    shim = tmp_path / "old-receiver-bin"
+    shim.mkdir()
+    (shim / "rsync").write_text(_OLD_RECEIVER.format(next=tmp_path / "guard-bin" / "rsync"))
+    (shim / "rsync").chmod(0o755)
+    monkeypatch.setenv("PATH", f"{shim}{os.pathsep}{os.environ['PATH']}")
+
+
 def _sparse(path: Path, size: int, *, mtime: int | None = None) -> Path:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("wb") as f:
@@ -186,3 +225,23 @@ def test_a_push_whose_free_space_cannot_be_read_sends_nothing(fw: FakeWorker) ->
     with pytest.raises(remote.SyncError, match="Input/output error"):
         worker.push(fw.remote(), "v3", bwlimit=None)
     assert _real_transfers(fw) == []
+
+
+@pytest.mark.usefixtures("old_receiver")
+def test_a_pull_into_a_missing_pkgdir_measures_on_an_rsync_without_the_mkpath_dry_run_fix(
+    fw: FakeWorker, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """The index's file-to-file fetch is measured before the binpkgs fetch creates the
+    host's PKGDIR: on rsync 3.2.8 that dry run exited 3 (CI, 2026-12-03)."""
+    gen = str(fw.config()["generation"])
+    pkgdir = fw.host_cache / "binpkgs" / "v3" / gen
+    shutil.rmtree(pkgdir, ignore_errors=True)
+    fw.put(f"cache/binpkgs/v3/{gen}/app-misc/new-2.gpkg.tar", "new\n")
+    owner = _owner(fw, gen)
+    _host_free(monkeypatch, RESERVE + 64 * 1024 * 1024)
+    worker.pull(fw.remote(), "v3", "kde", results=tmp_path / "results", owner=owner)
+    assert (pkgdir / "app-misc" / "new-2.gpkg.tar").is_file()
+    assert (pkgdir / "Packages").is_file()
+    assert not (pkgdir / "Packages.tmp").exists()
+    # the real index fetch still lands in the temp sibling the caller renames
+    assert any(argv[-1] == str(pkgdir / "Packages.tmp") for argv in _real_transfers(fw))

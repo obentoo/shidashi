@@ -17,6 +17,7 @@ recorded address is looked up by name over mDNS (:func:`resolve_address`).
 """
 
 import math
+import os
 import re
 import shlex
 import signal
@@ -266,6 +267,27 @@ def rsync_argv(
     if push:
         return [*argv, *sources, side + dest]
     return [*argv, *(side + src for src in sources), dest]
+
+
+def pull_dry_run_dest(dest: str) -> str:
+    """The host destination a pull's measuring ``--dry-run`` names in place of ``dest``.
+
+    A file destination whose parent directory does not exist yet becomes that parent,
+    as a directory (``parent/``); any other ``dest`` is returned as it is. Reads the
+    host's filesystem (one ``isdir``); creates nothing.
+
+    rsync before 3.4.4 -- and the 3.2.8 LTS that Ubuntu 24.04 ships since 2026-11 --
+    chdirs into a file destination's parent even on ``--dry-run``, where ``--mkpath``
+    created nothing, and exits 3 (upstream #880, fixed in 3.4.4). A missing directory
+    destination takes the receiver's own dry-run path on every version. Both forms
+    count the same bytes: nothing is there yet, so every source file would come.
+    """
+    if dest.endswith("/"):
+        return dest
+    parent = os.path.dirname(dest)
+    if not parent or os.path.isdir(parent):
+        return dest
+    return f"{parent}/"
 
 
 def _tail(text: str | bytes | None, lines: int = 20) -> str:

@@ -326,3 +326,30 @@ def test_stream_stops_the_local_ssh_when_the_sink_fails(rem: Any) -> None:
     with pytest.raises(OSError, match="sink broke"):
         remote.stream(rem, "true", sink=sink, runner=runner)
     assert procs[0].terminated or procs[0].killed
+
+
+# --- pull_dry_run_dest: the measuring dry run of a pull ---------------------------------
+
+
+def test_pull_dry_run_dest_keeps_a_directory_destination(tmp_path: Path) -> None:
+    missing = tmp_path / "missing" / "deeper"
+    assert remote.pull_dry_run_dest(f"{missing}/") == f"{missing}/"
+
+
+def test_pull_dry_run_dest_keeps_a_file_whose_parent_exists(tmp_path: Path) -> None:
+    dest = str(tmp_path / "Packages.tmp")
+    assert remote.pull_dry_run_dest(dest) == dest
+
+
+def test_pull_dry_run_dest_measures_a_file_into_its_missing_parent_as_a_directory(
+    tmp_path: Path,
+) -> None:
+    """rsync < 3.4.4 and the 3.2.8 LTS chdir into a file destination's parent even on
+    --dry-run, where --mkpath created nothing: exit 3 (upstream #880)."""
+    parent = tmp_path / "binpkgs" / "v3" / "20261122T164601Z"
+    assert remote.pull_dry_run_dest(str(parent / "Packages.tmp")) == f"{parent}/"
+    assert not parent.exists()  # measuring creates nothing
+
+
+def test_pull_dry_run_dest_keeps_a_bare_file_name() -> None:
+    assert remote.pull_dry_run_dest("Packages.tmp") == "Packages.tmp"
