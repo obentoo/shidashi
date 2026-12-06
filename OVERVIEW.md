@@ -446,7 +446,7 @@ Host: **AMD Ryzen 9 9950X (Zen 5, v4 class, with AVX-512).** Consequences:
 
 ## 11. Weekly Release Flow
 
-Fixed cadence: **every Sunday at 00:00.**
+Fixed cadence: **every Sunday at 01:00 UTC** (`lab/weekly-lab.sh timer-install`: a user timer on the host; the build runs on the worker that owns the arch's cache).
 
 **Seed per init (no-multilib).** Shidashi seeds each variant from the corresponding init's
 **no-multilib** stage3 — **not** from the `desktop` tarball (which is multilib).
@@ -458,11 +458,11 @@ each init starts from its own stage3.
 | systemd | `stage3-amd64-nomultilib-systemd-<snapshot>.tar.xz` | `default/linux/amd64/23.0/no-multilib/systemd` |
 | openrc  | `stage3-amd64-nomultilib-openrc-<snapshot>.tar.xz`  | `default/linux/amd64/23.0/no-multilib` |
 
-> Pilot snapshot: **`20260517T170110Z`** (both inits from the same snapshot, for reproducibility).
+> The pins live in `seeds/` (`stage3.toml`, `gentoo.toml`, `overlays.toml`), both inits from the same snapshot, for reproducibility; the pilot used `20260517T170110Z`.
 
 ```
-┌─ trigger (cron: Sunday 00:00) ────────────────────────┐
-│ CI reads the autobuild pointer files (no-multilib):   │
+┌─ trigger (host timer: Sunday 01:00 UTC) ──────────────┐
+│ release reads the autobuild pointer files:            │
 │   .../latest-stage3-amd64-nomultilib-systemd.txt      │
 │   .../latest-stage3-amd64-nomultilib-openrc.txt       │
 │ Compares each one with the pin (verified, reported;   │
@@ -482,18 +482,10 @@ each init starts from its own stage3.
         └─────────────────────────────────────────────┘
 ```
 
-CI as a matrix (conceptual example):
-
-```yaml
-on:
-  schedule:
-    - cron: "0 0 * * 0"   # Sunday 00:00 UTC
-strategy:
-  matrix:
-    arch:    [v3, znver5, arrowlake]
-    init:    [systemd, openrc]
-    desktop: [minimal, kde, gnome, wm]
-```
+The matrix (arch × init × desktop) is `shidashi release --all`: one `build` per arch × init,
+every image of each. The weekly cycle runs one variant (`lab/weekly-lab.sh`: `v3 systemd`,
+`minimal,kde,gnome`) on the worker that owns the arch's cache, never on a GitHub runner —
+this repository is public, so a self-hosted runner is never offered to it.
 
 ---
 
@@ -731,29 +723,29 @@ The reference `make.conf` (already organized into named groups) maps directly:
 ### Phase 2 — Binhost & Factory
 - [x] Factory with phases + fork-point cache. *(impl. + tests; root-host pilot deferred.)*
 - [x] Persistent-trunk strategy (fork-point reuse) — weekly delta over the binhost. *(impl. in `factory.py`; host pilot deferred.)*
-- [ ] Wipe-on-toolchain + toolchain-bump phase (§6.6): GCC/glibc/binutils bump detection → `--emptytree` + `@preserved-rebuild` + subslot-rebuilds. *(story 006; zero occurrences in the code today.)*
+- [ ] Wipe-on-toolchain + toolchain-bump phase (§6.6): GCC/glibc/binutils bump detection → `--emptytree` + `@preserved-rebuild` + subslot-rebuilds. *(detection done in story 016: a toolchain ABI change refuses the build and names the successor PKGDIR, which `release` reports; starting that generation automatically is still open.)*
 - [x] Multi-instance binhost + signing. *(story 029: pool record of finals and transients, `shidashi binhost show/gc/publish/verify`, quarantining USE-aware GC, signed publish pool; publishing a worker-owned arch is a follow-up.)*
 - [ ] LibreOffice Qt vs GTK as a proof of concept. *(Qt variant present in `flavor/kde`; GTK counterpart pending.)*
 
 ### Phase 3 — Matrix
 - [x] arch axis: `znver5` (tier 1), `arrowlake` (tier 2, build-only, QEMU/TCG boot test). *(v3/znver5/arrowlake recipes complete; `arrowlake` QEMU/TCG boot test deferred.)*
-- [ ] flavor axis: `gnome`, `wm` (Wayland-only: Hyprland, Sway, niri). *(`kde` and `minimal` curated; `gnome` ships `gnome-light` + GDM (unreleased); `wm` is still a placeholder — an empty set, its ISO boots to a tty.)*
+- [ ] flavor axis: `gnome`, `wm` (Wayland-only: Hyprland, Sway, niri). *(`kde` and `minimal` curated; `gnome` ships `gnome-light` + GDM; `wm` is still a placeholder — an empty set, its ISO boots to a tty.)*
 - [x] init axis: `openrc`. *(systemd + openrc complete.)*
 
 ### Phase 4 — Automation
-- [ ] Weekly CI matrix (cron Sunday 00:00) + publishing + checksums/GPG. *(release half done: `shidashi release` builds, publishes and signs a dated release and reads the pointer files (story 030); still missing the self-hosted runner (Linux with systemd, root — or the builder VM below) and the weekly job (030b); the scaffold stays gated with `if: false`.)*
+- [ ] Weekly release + publishing + checksums/GPG. *(`shidashi release` builds, publishes and signs a dated release and reads the pointer files (stories 030, 031); `--unsigned`, `release report/prune` (032); `release sign` on the host and `release upload` to Cloudflare R2 (033). The weekly cycle is `lab/weekly-lab.sh`: a host timer runs the unsigned release on the worker that owns the arch's cache. Story 032's GitHub runner in the builder VM was retired unused — the repository is public, and a self-hosted runner is never offered to it. Still owed: a first green weekly cycle, its signature, and the first public upload.)*
 - [x] Reproducible snapshot pin. *(stage3 in `seeds/stage3.toml`; `::gentoo` in `seeds/gentoo.toml` — signed daily snapshot, at least 7 days old (cooldown, D26), the overlays by commit in `seeds/overlays.toml`; factory/assemble/pretend bind only these pins, never the host's `/var/db/repos`.)*
 
 - [x] Builder VM: builds as the guest's root, no sudo on the host. *(`lab/vm/builder.sh`: a Bentoo `minimal` ISO under `shidashi vm`, the host's cache read-only under an overlay on the VM's disk; built the minimal, gnome and wm ISOs on 2026-10-02.)*
 - [x] Worker image: a spare machine as a build oven. *(`variants/worker/`: a console image on minimal with key-only sshd; paired with the host by `lab/worker/kyomei.sh [-n NAME]` and `shidashi kyomei <host IP>` — plain HTTP plus a fingerprint comparison for now.)*
-- [ ] Worker tooling: what a full cluster peer needs on bare metal (QEMU with KVM, OVMF, virtiofsd, syft) and the operator's tools (smartmontools, iperf3, fio). *(story 011.)*
-- [ ] Worker pairing with an authenticated exchange, replacing the plain-HTTP `kyomei`. *(story 009.)*
-- [ ] Drive the worker from the host: remote jobs and cache sync. *(story 010.)*
-- [ ] Spike: does `systemd-nspawn` run inside `podman --privileged` on the worker? *(story 012.)*
+- [x] Worker tooling: what a full cluster peer needs on bare metal (QEMU with KVM, OVMF, virtiofsd, syft) and the operator's tools (smartmontools, iperf3, fio). *(story 011; slimmed in story 021, the boot test in podman in story 024.)*
+- [x] Worker pairing with an authenticated exchange, replacing the plain-HTTP `kyomei`. *(story 009; provisioned identity in story 020.)*
+- [x] Drive the worker from the host: remote jobs and cache sync. *(story 010; an arch's cache owned by its worker in story 028.)*
+- [x] ~~Spike: does `systemd-nspawn` run inside `podman --privileged` on the worker?~~ *(story 012, closed wont-do: the worker runs natively.)*
 - [ ] Spike: network boot of the worker (UEFI HTTP Boot / PXE). *(story 013.)*
-- [ ] Distribute the builds between the host and the workers. *(story 014.)*
+- [x] Distribute the builds between the host and the workers. *(story 014.)*
 - [x] The worker as the host of bentoolkit's build VMs. *(`shidashi vm start --dev --worker NAME`, or `SHIDASHI_DEV_WORKER`: the host relays `vm start`, `vm run` and `vm stop` over ssh to the same commands on the worker, from a shipped `HEAD`; a job has priority over a dev VM. Proven on bentoo-lab on 2026-11-16.)*
-- [x] The worker as a general CI runner: private repositories' GitHub Actions jobs, one ephemeral Ubuntu KVM VM per job (Docker, nested KVM), JIT runners minted by a poller on the host. *(story 034: `shidashi ci pool`, `shidashi ci-guest`; host proof on bentoo-lab pending.)*
+- [x] The worker as a general CI runner: private repositories' GitHub Actions jobs, one ephemeral Ubuntu KVM VM per job (Docker, nested KVM), JIT runners minted by a poller on the host. *(story 034: `shidashi ci pool`, `shidashi ci-guest`; proven on bentoo-lab.)*
 - [ ] Builder image (OCI) under Kata Containers. Shidashi and its dependencies in a Bentoo image, run per job with `podman run --runtime kata`: each build in a disposable micro-VM with its own kernel, no sudo on the host, on any distribution with Podman and Kata — the packaged form of the builder VM, and an isolated self-hosted CI runner (each job in its own micro-VM). First experiment: the `minimal` rootfs as an OCI image under the kata runtime, checking that `systemd-nspawn` runs inside. Open points: the Kata guest kernel needs overlayfs, namespaces and device support (`sys-kernel/kata-guest-kernel` is in the overlay); Kata shares the rootfs over virtiofs, measured ~25% slower for binpkg installs in the builder VM — a block volume for the build tree; the micro-VM's memory is fixed (2 GB by default) and must be sized for builds.
 
 ### Phase 5 — Operations (optional)
