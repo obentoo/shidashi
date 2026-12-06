@@ -6,20 +6,50 @@ release.yml (trimmed)"): the gated ``weekly-release`` scaffold and the ``schedul
 are gone; the ``quality`` job stays -- its gates unchanged -- with a ``timeout-minutes``,
 under a top-level ``permissions: contents: read``; every action pinned by a commit SHA, the
 checkout without credentials, no ``github.event`` value inside a ``run:``. And no job a pull
-request can trigger runs on a self-hosted runner: fork code must never reach the builder
-(R8.2), in any workflow file.
+request can trigger runs on a self-hosted runner, in any workflow file: fork code must never
+reach this maintainer's machines (R8.2). The weekly release left GitHub altogether
+(``lab/weekly-lab.sh``), so no workflow names a self-hosted runner now.
 """
 
+import re
+from pathlib import Path
 from typing import Any
 
-from tests._fake_builder_guest import CHECKOUT
-from tests.test_workflow_weekly_release import (
-    PINNED_ACTION,
-    jobs_of,
-    load_workflow,
-    steps_of,
-    triggers_of,
-)
+import yaml
+
+from tests._checkout import CHECKOUT
+
+PINNED_ACTION = re.compile(r"^[\w.-]+/[\w./-]+@[0-9a-f]{40}$")
+
+
+def load_workflow(path: Path) -> dict[Any, Any]:
+    assert path.is_file(), f"{path} is missing"
+    data = yaml.safe_load(path.read_text(encoding="utf-8"))
+    assert isinstance(data, dict), f"{path} is not a mapping"
+    return data
+
+
+def triggers_of(workflow: dict[Any, Any]) -> dict[str, Any]:
+    on = workflow.get("on", workflow.get(True))
+    if isinstance(on, str):
+        return {on: None}
+    if isinstance(on, list):
+        return {str(t): None for t in on}
+    assert isinstance(on, dict), f"no triggers: {on!r}"
+    return {str(k): v for k, v in on.items()}
+
+
+def jobs_of(workflow: dict[Any, Any]) -> dict[str, dict[str, Any]]:
+    jobs = workflow.get("jobs")
+    assert isinstance(jobs, dict) and jobs, f"no jobs: {jobs!r}"
+    return jobs
+
+
+def steps_of(job: dict[str, Any]) -> list[dict[str, Any]]:
+    steps = job.get("steps")
+    assert isinstance(steps, list) and steps, f"no steps: {job!r}"
+    return steps
+
 
 WORKFLOWS = CHECKOUT / ".github" / "workflows"
 RELEASE = WORKFLOWS / "release.yml"
@@ -76,8 +106,8 @@ def runs_on_of(job: dict[str, Any]) -> list[str]:
 
 
 def test_no_job_a_pull_request_can_trigger_runs_on_a_self_hosted_runner() -> None:
-    """Hostile half of R8.2: the builder runner's label in any PR-triggered workflow is
-    fork code on the builder."""
+    """Hostile half of R8.2: a self-hosted label in any PR-triggered workflow is fork code
+    on the maintainer's machines."""
     files = sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")])
     assert files
     for path in files:

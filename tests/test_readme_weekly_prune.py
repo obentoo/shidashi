@@ -1,10 +1,10 @@
-"""The README's weekly section says what ``weekly`` deletes and which VM it stops (story 032,
-task 12.2; R6.1, R4.6, Q15).
+"""The README's weekly section says what ``weekly`` deletes, and when (story 032, task 12.2;
+R6.1, R4.6, Q15).
 
 Contract (story.md R6.1, Q15 "the README's release section names ... that ``weekly`` deletes
-``.pruned/`` entries beyond the 4 newest"): the section "The weekly release on the builder VM"
-names the real prune call (``--purge-pruned``), says that ``.pruned/`` entries beyond 4 are
-deleted, and says the VM is stopped only when the cycle booted it.
+``.pruned/`` entries beyond the 4 newest"): the section on the weekly release names the real
+prune call (``--purge-pruned``), says that ``.pruned/`` entries beyond 4 are deleted, and --
+since the cycle moved to ``lab/weekly-lab.sh`` -- that it prunes only after a green run.
 
 The wording is the README's to choose: each check accepts a few phrasings, case-insensitive,
 across line breaks.
@@ -12,7 +12,7 @@ across line breaks.
 
 import re
 
-from tests._fake_builder_guest import CHECKOUT
+from tests._checkout import CHECKOUT
 
 WEEKLY_README = CHECKOUT / "README.md"
 HEADING = re.compile(r"^(#{1,6})\s+(.*)$")
@@ -60,28 +60,16 @@ def test_readme_weekly_section_says_pruned_entries_beyond_four_are_deleted() -> 
     )
 
 
-VM_STOP_WORDINGS = (
-    # "stops the VM only when it booted it", "stopped only if this cycle started it"
-    re.compile(
-        r"\bstop\w*\b[^.]{0,80}\bonly\b[^.]{0,60}\b(boot\w*|start\w*|brought\s+(it\s+)?up)",
-        re.IGNORECASE,
-    ),
-    # "a VM that was already up is left running", "already running ... stays up"
-    re.compile(
-        r"\balready\s+(up|running)\b[^.]{0,120}\b(left|leaves|keeps?|stays?|remains?|survives?)\b",
-        re.IGNORECASE,
-    ),
-    # "leaves a VM that was already up running"
-    re.compile(
-        r"\b(left|leaves|keeps?)\b[^.]{0,80}\balready\s+(up|running)\b",
-        re.IGNORECASE,
-    ),
+GREEN_ONLY_WORDINGS = (
+    # "Only after a green run does it run release prune", "prunes only after a green run"
+    re.compile(r"\bonly\s+after\s+a\s+(green|successful|passing)\s+run\b", re.IGNORECASE),
+    # "A failed week prunes nothing"
+    re.compile(r"\bfail\w*\s+(week|run|cycle)\b[^.]{0,40}\bprunes?\s+nothing\b", re.IGNORECASE),
 )
 
 
-def test_readme_weekly_section_says_the_vm_is_stopped_only_when_the_cycle_booted_it() -> None:
+def test_readme_weekly_section_says_it_prunes_only_after_a_green_run() -> None:
     text = weekly_section()
-    assert any(w.search(text) for w in VM_STOP_WORDINGS), (
-        "the weekly section does not say the VM is stopped only when the cycle booted it "
-        "(a VM that was already up is left running)"
+    assert any(w.search(text) for w in GREEN_ONLY_WORDINGS), (
+        "the weekly section does not say a failed week prunes nothing"
     )

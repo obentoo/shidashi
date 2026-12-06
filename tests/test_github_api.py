@@ -1,14 +1,11 @@
-"""``github_api`` -- the two GitHub requests and the one client (story 032, task 6.2; R5.1,
-R5.2, R5.4, R5.5).
+"""``github_api.send`` -- the one GitHub client (story 032, task 6.2; R5.4, R5.5; kept by
+story 034's ``ci pool`` when the weekly runner of 032 was retired).
 
-Contract (design.md "shidashi ci jit-config and shidashi ci dispatch"; GitHub REST API
-2022-11-28): pure builders ``jit_config_request(repo, group_id, label, name)`` -> ``POST
-/repos/{owner}/{repo}/actions/runners/generate-jitconfig`` (``name``, ``runner_group_id``,
-``labels``) and ``dispatch_request(repo, workflow, ref)`` -> ``POST
-/repos/{owner}/{repo}/actions/workflows/{workflow}/dispatches`` (``ref``); neither carries
-the token. ``send(request, token, *, timeout=30)`` adds the token to the ``Authorization``
-header only, follows no redirect, and raises ``GitHubApiError`` naming the status (and the
-API's ``message``) or the timeout -- never the token, even when the API echoes it back.
+``send(request, token, *, timeout=30)`` adds the token to the ``Authorization`` header only,
+follows no redirect, and raises ``GitHubApiError`` naming the status (and the API's
+``message``) or the timeout -- never the token, even when the API echoes it back. The request
+it is driven with is the repository runner configuration ``ci pool`` mints
+(``repo_jit_config_request``); the request builders of 034 have their own tests.
 
 The client is driven against ``FakeGitHubApi`` (tests/_fake_github_api.py), a local
 ``http.server`` every HTTPS connection is pointed at.
@@ -24,7 +21,6 @@ from typing import Any
 import pytest
 
 from tests._fake_github_api import (
-    DISPATCH_PATH,
     JIT_PATH,
     FakeGitHubApi,
     Reply,
@@ -34,8 +30,7 @@ from tests._fake_github_api import (
 )
 from tests._pending import try_import
 
-jit_config_request: Any = try_import("shidashi.github_api", "jit_config_request")
-dispatch_request: Any = try_import("shidashi.github_api", "dispatch_request")
+repo_jit_config_request: Any = try_import("shidashi.github_api", "repo_jit_config_request")
 send: Any = try_import("shidashi.github_api", "send")
 GitHubApiError: Any = try_import("shidashi.github_api", "GitHubApiError")
 
@@ -71,38 +66,7 @@ def body_of(answer: object) -> Mapping[str, Any]:
 
 
 def jit_request() -> Any:
-    return jit_config_request(API_REPO, 3, "bentoo-builder", "builder-20261101T010003Z")
-
-
-# --- builders (pure) --------------------------------------------------------------------------
-
-
-def test_jit_config_request_is_a_post_of_the_runner_name_group_and_label() -> None:
-    method, url, headers, body = parts_of(jit_request())
-    assert method == "POST"
-    assert url == f"{API}{JIT_PATH}"
-    assert isinstance(body, dict), body
-    assert body.get("name") == "builder-20261101T010003Z"
-    assert body.get("runner_group_id") == 3
-    assert "bentoo-builder" in body.get("labels", [])
-    assert headers.get("accept") == "application/vnd.github+json"
-    assert headers.get("x-github-api-version") == "2022-11-28"
-    assert "authorization" not in headers
-
-
-def test_dispatch_request_is_a_post_of_the_ref_to_the_named_workflow() -> None:
-    method, url, headers, body = parts_of(dispatch_request(API_REPO, "weekly-release.yml", "main"))
-    assert method == "POST"
-    assert url == f"{API}{DISPATCH_PATH}"
-    assert body == {"ref": "main"}
-    assert headers.get("x-github-api-version") == "2022-11-28"
-    assert "authorization" not in headers
-
-
-def test_requests_name_the_repository_they_were_built_for() -> None:
-    """Hostile half: a near-identical repository is another repository."""
-    _m, url, _h, _b = parts_of(jit_config_request("obentoo/shidashi-fork", 3, "x", "y"))
-    assert url == f"{API}/repos/obentoo/shidashi-fork/actions/runners/generate-jitconfig"
+    return repo_jit_config_request(API_REPO, "bentoo-worker", "worker-20261101T010003Z")
 
 
 # --- send -------------------------------------------------------------------------------------
@@ -124,15 +88,14 @@ def test_send_puts_the_token_in_the_authorization_header_only_and_returns_the_bo
     auth = {k.lower(): v for k, v in seen.headers.items()}.get("authorization", "")
     assert auth in (f"Bearer {token}", f"token {token}"), "the token is not the auth header"
     assert token not in seen.everything()
-    assert (seen.json() or {}).get("runner_group_id") == 3
+    assert (seen.json() or {}).get("runner_group_id") == 1
 
 
-def test_send_of_a_dispatch_answered_204_returns_without_error(api_fake: FakeGitHubApi) -> None:
-    api_fake.routes[("POST", DISPATCH_PATH)] = Reply(204)
-    send(dispatch_request(API_REPO, "weekly-release.yml", "main"), mint_token())
-    hits = api_fake.at(DISPATCH_PATH)
-    assert len(hits) == 1, api_fake.requests
-    assert hits[0].json() == {"ref": "main"}
+def test_send_of_a_request_answered_204_returns_without_error(api_fake: FakeGitHubApi) -> None:
+    # a DELETE of a runner answers 204 with no body (ci pool's clean-up)
+    api_fake.routes[("POST", JIT_PATH)] = Reply(204)
+    send(jit_request(), mint_token())
+    assert len(api_fake.at(JIT_PATH)) == 1, api_fake.requests
 
 
 @pytest.mark.parametrize(
@@ -184,8 +147,8 @@ def test_send_waits_30_seconds_by_default() -> None:
 
 
 def test_send_asks_its_connection_for_the_timeout(api_fake: FakeGitHubApi) -> None:
-    api_fake.routes[("POST", DISPATCH_PATH)] = Reply(204)
-    send(dispatch_request(API_REPO, "weekly-release.yml", "main"), mint_token())
+    api_fake.routes[("POST", JIT_PATH)] = Reply(204)
+    send(jit_request(), mint_token())
     assert api_fake.timeouts and api_fake.timeouts[-1] == 30
 
 

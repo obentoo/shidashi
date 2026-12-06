@@ -807,39 +807,7 @@ msgid "Print the plan; delete nothing, take no lock."
 msgstr ""
 
 #: shidashi/cli.py
-msgid "GitHub calls from the host: runner config, dispatch."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Print the encoded JIT configuration of a new one-job runner (stdout, nothing else)."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "OWNER/NAME of the repository."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "File holding the token: yours, mode 0600 or 0400."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Label the runner carries."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Name the runner registers as."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Request a workflow_dispatch of WORKFLOW on REF."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Workflow file name."
-msgstr ""
-
-#: shidashi/ci_cli.py
-msgid "Branch or tag to run it on."
+msgid "GitHub runners for private repositories."
 msgstr ""
 
 #: shidashi/ci_pool_cli.py

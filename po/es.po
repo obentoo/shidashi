@@ -919,40 +919,8 @@ msgid "Print the plan; delete nothing, take no lock."
 msgstr "Mostrar el plan; no borrar nada ni tomar ningún bloqueo."
 
 #: shidashi/cli.py
-msgid "GitHub calls from the host: runner config, dispatch."
-msgstr "Llamadas a GitHub desde el host: configuración del runner, dispatch."
-
-#: shidashi/ci_cli.py
-msgid "Print the encoded JIT configuration of a new one-job runner (stdout, nothing else)."
-msgstr "Mostrar la configuración JIT codificada de un nuevo runner de un solo trabajo (stdout, nada más)."
-
-#: shidashi/ci_cli.py
-msgid "OWNER/NAME of the repository."
-msgstr "OWNER/NAME del repositorio."
-
-#: shidashi/ci_cli.py
-msgid "File holding the token: yours, mode 0600 or 0400."
-msgstr "Archivo con el token: suyo, modo 0600 o 0400."
-
-#: shidashi/ci_cli.py
-msgid "Label the runner carries."
-msgstr "Etiqueta que lleva el runner."
-
-#: shidashi/ci_cli.py
-msgid "Name the runner registers as."
-msgstr "Nombre con el que se registra el runner."
-
-#: shidashi/ci_cli.py
-msgid "Request a workflow_dispatch of WORKFLOW on REF."
-msgstr "Solicitar un workflow_dispatch de WORKFLOW sobre REF."
-
-#: shidashi/ci_cli.py
-msgid "Workflow file name."
-msgstr "Nombre del archivo del workflow."
-
-#: shidashi/ci_cli.py
-msgid "Branch or tag to run it on."
-msgstr "Rama o etiqueta sobre la que ejecutarlo."
+msgid "GitHub runners for private repositories."
+msgstr "Runners de GitHub para repositorios privados."
 
 #: shidashi/ci_pool_cli.py
 msgid "Hand queued jobs of the allowlisted private repositories to the worker."

@@ -1,10 +1,10 @@
-"""The two GitHub REST calls the weekly cycle makes from the host (story 032, R5).
+"""The GitHub REST calls ``ci pool`` makes from the host (stories 032 and 034).
 
-``jit_config_request`` and ``dispatch_request`` build a request and carry no secret;
-:func:`send` is the one place the token touches the wire, and :func:`read_token` the one
-place it is read -- from a file only, never argv or the environment. GitHub REST API
-version ``2022-11-28``. Stdlib ``urllib`` only: no proxy and no redirect, so the token goes
-to ``api.github.com`` and nowhere else (the same posture as ``kyomei``).
+The ``*_request`` builders carry no secret; :func:`send` is the one place the token
+touches the wire, and :func:`read_token` the one place it is read -- from a file only,
+never argv or the environment. GitHub REST API version ``2022-11-28``. Stdlib ``urllib``
+only: no proxy and no redirect, so the token goes to ``api.github.com`` and nowhere else
+(the same posture as ``kyomei``).
 """
 
 import json
@@ -34,7 +34,6 @@ _ANSWER_LIMIT = 1 << 20
 #: How much of GitHub's ``message`` an error quotes.
 _MESSAGE_LIMIT = 200
 _REPO = re.compile(r"[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+")
-_WORKFLOW = re.compile(r"[A-Za-z0-9_.-]+")
 
 
 class GitHubApiError(Exception):
@@ -175,31 +174,6 @@ def repo_jit_config_request(repo: str, label: str, name: str) -> ApiRequest:
             "labels": runner_labels(label),
             "work_folder": "_work",
         },
-    )
-
-
-def jit_config_request(repo: str, group_id: int, label: str, name: str) -> ApiRequest:
-    """``POST .../actions/runners/generate-jitconfig``: one runner, named ``name``, in runner
-    group ``group_id``. ``self-hosted`` is sent beside ``label`` so a job's
-    ``runs-on: [self-hosted, <label>]`` matches whether or not GitHub adds it itself."""
-    return _request(
-        repo,
-        "actions/runners/generate-jitconfig",
-        {
-            "name": name,
-            "runner_group_id": group_id,
-            "labels": ["self-hosted", label],
-            "work_folder": "_work",
-        },
-    )
-
-
-def dispatch_request(repo: str, workflow: str, ref: str) -> ApiRequest:
-    """``POST .../actions/workflows/<workflow>/dispatches``: run ``workflow`` on ``ref``."""
-    if not _WORKFLOW.fullmatch(workflow):
-        raise GitHubApiError(f"--workflow {workflow!r} is not a workflow file name")
-    return _request(
-        repo, f"actions/workflows/{urllib.parse.quote(workflow)}/dispatches", {"ref": ref}
     )
 
 

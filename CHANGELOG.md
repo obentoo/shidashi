@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Removed
+
+- **Story 032's weekly release on a GitHub runner in the builder VM.** It never ran: the
+  repository is public, and its runner group admits only private repositories -- the right
+  call, since a self-hosted runner on a public repository runs code from outside on the
+  maintainer's machine. Gone: `.github/workflows/weekly-release.yml`, `lab/vm/runner-hook.sh`,
+  `lab/vm/guest-runner.sh`, `builder.sh weekly` and `timer-install`, the
+  `shidashi-weekly.{service,timer}` units, `RUNNER_GROUP_ID` in `lab/vm/runner.env`, and
+  `shidashi ci jit-config` / `ci dispatch` with their request builders. The weekly release is
+  `lab/weekly-lab.sh` (built on the worker, no GitHub involved), now the one the README
+  documents. `runner.env`'s runner pin and `github_api.send` stay: `ci pool` (story 034) uses
+  them.
+
 ## [0.6.0] - 2026-11-29
 
 A worker takes a second disk for the writes it can lose and turns its swap on at boot, a
