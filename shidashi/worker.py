@@ -47,6 +47,7 @@ from shidashi.remote import (
     Remote,
     RemoteUnreachable,
     SyncError,
+    pull_dry_run_dest,
     put_tree,
     rsync_argv,
     run,
@@ -921,13 +922,14 @@ def _probe_for(probes: Sequence[tuple[str, str, int]], dest: str) -> tuple[str, 
 def _measure(remote: Remote, transfer: _Transfer, *, bwlimit: int | None, push: bool) -> int:
     """The bytes ``transfer`` would copy -- what its destination does not already hold
     -- read from a ``--dry-run --stats`` of the same rsync (same sources, destination
-    and options). A failed dry run, or one without the stats, raises
-    :class:`SyncError` with its output.
+    and options; a pull's file destination in a host directory not created yet is
+    measured into that directory, :func:`remote.pull_dry_run_dest`). A failed dry
+    run, or one without the stats, raises :class:`SyncError` with its output.
     """
     argv = rsync_argv(
         remote,
         transfer.sources,
-        transfer.dest,
+        transfer.dest if push else pull_dry_run_dest(transfer.dest),
         push=push,
         bwlimit=bwlimit,
         excludes=transfer.excludes,
