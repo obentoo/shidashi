@@ -38,7 +38,7 @@ The full architecture is in **[OVERVIEW.md](OVERVIEW.md)**.
 | Package Factory (stage3 → binpkgs) | ✅ implemented and tested |
 | ISO Assembler (binpkgs → live ISO) | ✅ implemented and tested |
 | Boot test (`shidashi vm test`, BIOS + UEFI) | ✅ the `kde` and `minimal` ISOs pass |
-| Weekly release (every Sunday, 01:00 UTC) | 🚧 unsigned release on an ephemeral runner in the builder VM, started by a host timer; first host cycle not recorded yet. `release sign` and `release upload` (Cloudflare R2) implemented and tested; first public release not recorded yet |
+| Weekly release (every Sunday, 01:00 UTC) | 🚧 unsigned release built on the worker by `lab/weekly-lab.sh`, started by a host timer; first green cycle not recorded yet. `release sign` and `release upload` (Cloudflare R2) implemented and tested; first public release not recorded yet |
 
 Lint, types and tests run on every pull request. The roadmap is in
 [OVERVIEW.md §17](OVERVIEW.md#17-development-roadmap).
@@ -750,7 +750,7 @@ shidashi release prune --keep 4 [--dry-run] [--purge-pruned]
 ```
 
 `release report` renders `release.json` as a table, with the successor PKGDIR of a toolchain
-refusal; `--markdown` is the form the weekly job appends to its GitHub job summary. `release
+refusal; `--markdown` renders it as Markdown, for a page or a mail. `release
 prune` moves every release but the `--keep` newest from `<cache>/releases` to
 `<cache>/releases/.pruned/`, in one rename, skipping a directory a running release holds;
 it deletes nothing unless `--purge-pruned` is given, and then only the `.pruned` entries beyond
@@ -861,45 +861,31 @@ Shidashi runs the script from the tree it ships; each run publishes it as
 contract, for a consumer that cannot call it: file layout, `flock` rules, exit codes
 (75: no room within `--wait`; 69: the request can never fit).
 
-### The weekly release on the builder VM
+### The weekly release on the worker
 
-A release takes hours, so it runs where a build cannot touch the host: the
-[builder VM](#the-builder-vm). `lab/vm/builder.sh weekly` is one cycle — it boots the VM when
-it is down, asks GitHub for a **just-in-time runner** (one job, then it is gone, nothing stays
-registered), hands the runner's configuration to the guest over ssh stdin into its tmpfs
-(never an argument, never a shared directory), starts the runner, dispatches
-[`weekly-release.yml`](.github/workflows/weekly-release.yml) and waits for the runner to exit. It
-stops the VM only when it booted it: a VM that was already up is left running, so a
-`builder.sh job` there survives, and only the runner unit is stopped and its configuration
-removed. Then it runs `release prune --keep 4 --purge-pruned` on the host's releases: the 4
-newest stay, older ones move to `.pruned/`, and `.pruned/` entries beyond its 4 newest are
-deleted. The job runs
-`shidashi release v3 systemd --unsigned --images minimal,kde,gnome` and writes the report to the
-job summary. The VM's runner refuses every other job: its job-started hook
-([`runner-hook.sh`](lab/vm/runner-hook.sh)) admits only that workflow, dispatched on `main`.
-The runner is pinned by version and SHA-256 in [`lab/vm/runner.env`](lab/vm/runner.env); bump it
-within 30 days of a new runner release or GitHub stops handing it jobs.
+A release takes hours, so it is built on the [worker](#using-a-worker) that owns the arch's
+cache ([An arch whose cache stays on the worker](#an-arch-whose-cache-stays-on-the-worker)):
+`lab/weekly-lab.sh weekly` is one cycle, run from this host as you. It checks that the worker
+answers and owns the arch's cache, switches the worker's swap file on, deletes the fork points
+of old pins on it (`fork-points gc --keep 1`), then runs
+`shidashi release v3 systemd --unsigned --images minimal,kde,gnome` — the factory and every
+image run on the worker and the ISOs come back into `/var/cache/shidashi/releases/<YYYY.MM.DD>`
+— and prints `release report` of that directory. Only after a green run does it run
+`release prune --keep 4 --purge-pruned`: the 4 newest releases stay, older ones move to
+`.pruned/`, and `.pruned/` entries beyond its 4 newest are deleted. A failed week prunes
+nothing, so the last good releases stay.
 
 ```sh
-lab/vm/builder.sh setup            # once the VM is up: shares, work disk, overlay
-lab/vm/builder.sh weekly           # one cycle now
-lab/vm/builder.sh timer-install    # a user timer: every Sunday 01:00 UTC, catching up a missed run
+lab/weekly-lab.sh weekly           # one cycle now
+lab/weekly-lab.sh timer-install    # a user timer: every Sunday 01:00 UTC, catching up a missed run
 loginctl enable-linger "$USER"     # so the timer also fires while you are logged out
 ```
 
-The host needs a fine-grained personal access token for the repository `obentoo/shidashi`
-only, with **Administration: read and write** (mints the runner configuration) and **Actions:
-read and write** (dispatches the workflow). Save it as `~/.config/shidashi/github-token`, mode
-**0600**, owned by you, one line (`SHIDASHI_GH_TOKEN_FILE` points elsewhere); `shidashi ci`
-refuses a file of any other mode and never prints the token. The settings on GitHub:
-
-- an **organisation runner group** limited to this repository (and, where the plan offers it,
-  to `weekly-release.yml@refs/heads/main`); put its id in `RUNNER_GROUP_ID` in `lab/vm/runner.env`;
-- **Settings → Actions → General → Fork pull request workflows → Require approval for all
-  outside collaborators**;
-- the weekly workflow is `workflow_dispatch` only and grants its token no permission.
-
-The weekly release is unsigned: sign it on the host, where the key is.
+`WEEKLY_WORKER`, `WEEKLY_ARCH`, `WEEKLY_INIT`, `WEEKLY_IMAGES`, `WEEKLY_OUT`, `WEEKLY_KEEP` and
+`WEEKLY_POWEROFF=1` (power the worker off after a green run) change the cycle; the script's
+header lists them all. No GitHub runner, token or VM is involved, so nothing a pull request
+starts can reach the worker. The release is unsigned: sign it on the host, where the key is
+([Signing and publishing a release to R2](#signing-and-publishing-a-release-to-r2)).
 
 ### The worker as a CI runner
 

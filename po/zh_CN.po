@@ -919,40 +919,8 @@ msgid "Print the plan; delete nothing, take no lock."
 msgstr "打印计划；不删除任何内容，不获取锁。"
 
 #: shidashi/cli.py
-msgid "GitHub calls from the host: runner config, dispatch."
-msgstr "从主机发起的 GitHub 调用：runner 配置、dispatch。"
-
-#: shidashi/ci_cli.py
-msgid "Print the encoded JIT configuration of a new one-job runner (stdout, nothing else)."
-msgstr "打印新的单任务 runner 的编码 JIT 配置（输出到 stdout，别无其他）。"
-
-#: shidashi/ci_cli.py
-msgid "OWNER/NAME of the repository."
-msgstr "仓库的 OWNER/NAME。"
-
-#: shidashi/ci_cli.py
-msgid "File holding the token: yours, mode 0600 or 0400."
-msgstr "保存令牌的文件：属于你，权限 0600 或 0400。"
-
-#: shidashi/ci_cli.py
-msgid "Label the runner carries."
-msgstr "runner 携带的标签。"
-
-#: shidashi/ci_cli.py
-msgid "Name the runner registers as."
-msgstr "runner 注册时使用的名称。"
-
-#: shidashi/ci_cli.py
-msgid "Request a workflow_dispatch of WORKFLOW on REF."
-msgstr "请求在 REF 上对 WORKFLOW 执行 workflow_dispatch。"
-
-#: shidashi/ci_cli.py
-msgid "Workflow file name."
-msgstr "工作流文件名。"
-
-#: shidashi/ci_cli.py
-msgid "Branch or tag to run it on."
-msgstr "运行它的分支或标签。"
+msgid "GitHub runners for private repositories."
+msgstr "用于私有仓库的 GitHub runner。"
 
 #: shidashi/ci_pool_cli.py
 msgid "Hand queued jobs of the allowlisted private repositories to the worker."

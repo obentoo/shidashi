@@ -24,7 +24,6 @@ from typing import Any
 import pytest
 
 JIT_PATH = "/repos/obentoo/shidashi/actions/runners/generate-jitconfig"
-DISPATCH_PATH = "/repos/obentoo/shidashi/actions/workflows/weekly-release.yml/dispatches"
 PROXY_VARIABLES = (
     "http_proxy",
     "https_proxy",

@@ -1,7 +1,7 @@
 """The CI guest's pinned inputs and its cloud-init documents (story 034; R1, R3.2-R3.4).
 
 Pure: reads two small files and renders text. ``load_pins`` validates ``seeds/ci-guest.toml``
-and the runner pin shared with story 032 (``lab/vm/runner.env``); ``prepare_user_data``
+and the runner pin (``lab/vm/runner.env``, written by story 032); ``prepare_user_data``
 renders the NoCloud ``user-data`` of the one prepare boot; ``prepared_key`` names the image
 that boot produces, so any pin or document change prepares a new one (R1.3).
 
@@ -24,7 +24,7 @@ _URL = re.compile(r"https://[^\s]+")
 _SHA256 = re.compile(r"[0-9a-f]{64}")
 _SNAPSHOT = re.compile(r"[0-9]{8}T[0-9]{6}Z")
 _PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*")
-#: The same rules as lab/vm/guest-runner.sh, so both runners refuse the same pin.
+#: A runner release version (story 032's guest-runner.sh applied the same rule).
 _RUNNER_VERSION = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+")
 #: A GitHub release asset id: a positive integer.
 _ASSET_ID = re.compile(r"[1-9][0-9]*")

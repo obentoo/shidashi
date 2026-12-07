@@ -6,8 +6,8 @@
 #     types (mypy) + tests (pytest). It checks a contributor's code on a neutral machine.
 #     NOT on push: a push to main shares work already verified locally -- run
 #     `act pull_request -j quality` before pushing.
-# The weekly release is not here: it is `weekly-release.yml`, dispatched by the host timer
-# onto the builder VM's runner (story 032). Nothing a pull request starts may run there.
+# The weekly release is not on GitHub at all: `lab/weekly-lab.sh` runs it from the host on
+# the worker. This repository is public, so no self-hosted runner is ever offered to it.
 # CodeQL is not here: it runs from the repository's code-scanning default setup.
 name: release
 

@@ -3,7 +3,7 @@
 The script only orchestrates: it checks the worker answers and owns the arch's cache, runs
 ``shidashi release --unsigned``, prints the report, and prunes only after a green run (a
 failed week must not push a good release out of the window). ``shidashi`` is a recorder in
-a copy of the checkout's ``lab/``, the way ``tests/_fake_builder_guest.py`` stands in for it.
+a copy of the checkout's ``lab/``.
 """
 
 import json
@@ -17,7 +17,7 @@ from typing import Any
 
 import pytest
 
-from tests._fake_builder_guest import CHECKOUT, STANDARD_PATH
+from tests._checkout import CHECKOUT, STANDARD_PATH
 
 RECORDER = f"""#!{sys.executable}
 import json, os, sys
