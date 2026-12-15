@@ -35,9 +35,10 @@ build-backend = "hatchling.build"
 # Supply chain: never resolve a version uploaded less than 7 days ago -- enforced
 # here, not by hand. Install with `uv sync --frozen --extra dev` (uv.lock).
 exclude-newer = "7 days"
-# Cooldown waived 2026-12-08 by the maintainer for this dependency refresh only.
-# Drop these entries once the pinned versions are older than 7 days.
-exclude-newer-package = { packaging = "2026-12-09T00:00:00Z", types-pyyaml = "2026-12-09T00:00:00Z" }
+# Cooldown waived 2026-12-14 by the maintainer for the ruff 0.17.7, pytest-xdist 3.9.0
+# and pyyaml 6.0.5 refresh only. Drop these entries once those versions are older than
+# 7 days (on or after 2026-12-22).
+exclude-newer-package = { ruff = "2026-12-15T02:00:00Z", pytest-xdist = "2026-12-15T02:00:00Z", pyyaml = "2026-12-15T02:00:00Z" }
 
 [tool.hatch.build.targets.wheel]
 packages = ["shidashi"]
