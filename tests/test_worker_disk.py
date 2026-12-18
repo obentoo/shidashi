@@ -140,7 +140,8 @@ def _fields(obj: Any) -> dict[str, Any]:
 
 
 def _disk(lsblk: dict[str, Any], name: str) -> dict[str, Any]:
-    return next(d for d in lsblk["blockdevices"] if d["name"] == name)
+    disk: dict[str, Any] = next(d for d in lsblk["blockdevices"] if d["name"] == name)
+    return disk
 
 
 # ===================================================================================
