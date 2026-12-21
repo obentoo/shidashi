@@ -234,3 +234,68 @@ def test_a_failed_fork_point_gc_only_warns_and_the_cycle_still_builds(lab: Weekl
     assert option(lab.calls()[lab.index("fork-points", "gc", "v3")], "--keep") == "2"
     assert "old fork points" in done.stdout
     assert not lab.no_call("release", "v3")
+
+
+# --- story 035: a missing or broken venv is rebuilt, not a crash ------------------------
+
+
+def _fake_uv(lab: WeeklyLab, *, rc: int, recreate: bool) -> Path:
+    """A ``uv`` on PATH that records its cwd and args and, on success, restores the venv."""
+    record = lab.root / "uv.log"
+    python = lab.checkout / ".venv" / "bin" / "python"
+    restore = (
+        f'mkdir -p "{python.parent}"; rm -f "{python}"; cp "{lab.root / "recorder"}" "{python}"\n'
+    )
+    uv = lab.bin / "uv"
+    uv.write_text(
+        f'#!/bin/bash\necho "$PWD $*" >> "{record}"\n'
+        + (restore if recreate else "")
+        + f"exit {rc}\n",
+        encoding="utf-8",
+    )
+    uv.chmod(0o755)
+    return record
+
+
+def _break_venv(lab: WeeklyLab, *, dangling: bool) -> None:
+    python = lab.checkout / ".venv" / "bin" / "python"
+    shutil.copy(python, lab.root / "recorder")
+    python.unlink()
+    if dangling:  # a host Python upgrade: bin/python points at an interpreter that is gone
+        python.symlink_to("/usr/lib/python-exec/python3.0-gone/python3")
+
+
+@pytest.mark.parametrize("dangling", [False, True], ids=["missing", "dangling"])
+def test_a_missing_or_dangling_venv_is_rebuilt_from_the_lockfile_then_the_cycle_runs(
+    lab: WeeklyLab, dangling: bool
+) -> None:
+    _break_venv(lab, dangling=dangling)
+    record = _fake_uv(lab, rc=0, recreate=True)
+    done = lab.run("weekly")
+    assert done.returncode == 0, done.stdout + done.stderr
+    assert record.read_text(encoding="utf-8").split() == [str(lab.checkout), "sync", "--frozen"]
+    assert "rebuilding" in done.stdout
+    lab.index("release", "v3")
+
+
+def test_a_failed_venv_rebuild_stops_before_any_shidashi_call(lab: WeeklyLab) -> None:
+    _break_venv(lab, dangling=False)
+    _fake_uv(lab, rc=1, recreate=False)
+    done = lab.run("weekly")
+    assert done.returncode == 1
+    assert "uv sync --frozen failed" in done.stderr
+    assert lab.calls() == []
+
+
+def test_a_missing_venv_without_uv_names_both(lab: WeeklyLab) -> None:
+    _break_venv(lab, dangling=False)
+    tools = lab.root / "tools"  # the script's own needs, and no uv
+    tools.mkdir()
+    for name in ("bash", "dirname", "id"):
+        found = shutil.which(name)
+        assert found, name
+        (tools / name).symlink_to(found)
+    done = lab.run("weekly", PATH=str(tools))
+    assert done.returncode == 1
+    assert ".venv is missing or broken" in done.stderr and "uv" in done.stderr
+    assert lab.calls() == []

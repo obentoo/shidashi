@@ -3,7 +3,7 @@
 #
 # Built on minimal, not desktop: console only. A job runs natively: the host ships
 # its tree and its venv to the work disk and starts it through `systemd-run` with the
-# shipped venv's python3.14; only the builds themselves run in `systemd-nspawn`. The
+# shipped venv's python3.15; only the builds themselves run in `systemd-nspawn`. The
 # image adds @worker (podman, smartmontools) and its rootfs: the console tool
 # `shidashi kyomei` (pairing with the host) and the key-only sshd configuration;
 # system.yaml's `slim:` then cuts it down to what a build oven runs (story 021).

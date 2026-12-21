@@ -36,7 +36,7 @@ slim:
     # the build oven at runtime
     - sys-apps/systemd             # systemd-run (jobs), systemd-nspawn (builds), resolved (mDNS)
     - net-misc/openssh             # sshd, ssh-keygen
-    - dev-lang/python:3.14         # kyomei_worker.py; the job venv's pyvenv.cfg home
+    - dev-lang/python:3.15         # kyomei_worker.py; the job venv's pyvenv.cfg home
     - app-containers/podman        # the @worker set's container engine
     # bentoolkit's build VMs (`vm start --dev`, 2026-11-15) and the native boot test.
     # Measured on the v3 toolbox: qemu's files, its firmware and xorriso add ~34 MiB
@@ -56,7 +56,7 @@ slim:
     - net-misc/networkmanager
     - net-wireless/wpa_supplicant
     - app-admin/sudo-rs
-    - sys-kernel/gentoo-kernel-bin
+    - sys-kernel/bentoo-kernel-bin   # the 6.18 LTS line, as every image (story 035)
     - sys-kernel/linux-firmware
     - sys-firmware/intel-microcode
     - net-misc/r8168               # out-of-tree Realtek NIC driver
@@ -103,8 +103,8 @@ slim:
     - /usr/bin/sudo
     # the native job runner and a job's build
     - /usr/bin/systemd-run
-    - /usr/bin/python3.14
-    - /usr/lib/python-exec/python3.14/python3   # the job venv's bin/python links here
+    - /usr/bin/python3.15
+    - /usr/lib/python-exec/python3.15/python3   # the job venv's bin/python links here
     - /usr/bin/systemd-nspawn
     - /usr/bin/tar
     - /usr/bin/gpg

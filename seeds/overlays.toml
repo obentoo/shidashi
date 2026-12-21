@@ -14,7 +14,8 @@
 # Pin the overlay to the SAME DAY as the ::gentoo snapshot and bump both
 # together: an overlay newer than the tree asks for versions the tree lacks.
 
-# 2026-11-29: the last commit of 2026-11-22 (UTC), the day of gentoo-20261122.
+# 2026-12-21 (story 035): the last first-parent commit of master on 2026-12-14 (UTC), the day of
+# gentoo-20261214.
 [bentoo]
 url = "https://github.com/obentoo/bentoo.git"
-commit = "5dbab0254e9e984ddbee58639ec1b3fe400f3aed"
+commit = "091f9f7211ac8ed91c4f92a0b568404ebd1fc0eb"

@@ -22,13 +22,16 @@
 # release of the ::gentoo 20261122 day; both .DIGESTS GOODSIG + VALIDSIG by the Gentoo Linux
 # Release Engineering key (13EBBDBEDE7A12775DFDB1BABB572E0E2D182910) and the SHA512 in them
 # matched the downloaded tarballs before the hashes below were copied.
-snapshot = "20261122T164601Z"
+# 2026-12-21 (story 035): re-pinned to 20261213T170451Z, the newest release not after the
+# ::gentoo 20261214 day; both .DIGESTS verified by shidashi.seed.verify_signature before the
+# SHA512 in them was copied.
+snapshot = "20261213T170451Z"
 base_url = "https://distfiles.gentoo.org/releases/amd64/autobuilds"
 
 [systemd]
-filename = "stage3-amd64-nomultilib-systemd-20261122T164601Z.tar.xz"
-sha512   = "22e7384bddc64e5090f24f10fcf83cb44259736aad844f6a47320dcef2b4b21c541ab37ba449b9abc30908f0db1719efda0ac1c3ca440a5bc8d56d1a06a9f0c6"
+filename = "stage3-amd64-nomultilib-systemd-20261213T170451Z.tar.xz"
+sha512   = "cb552e3dbfdb6b9b3315fee7f30dd40fa121f13a0e8e6f4c9dce4f99896e16630de712703731e408ad78a51c6d2d0935a114683c3451739c09070485a906160f"
 
 [openrc]
-filename = "stage3-amd64-nomultilib-openrc-20261122T164601Z.tar.xz"
-sha512   = "81fdaaa5b753978713de3f02b040b205831f4209bda458d345352ebd85cf4f5ac233d205d833ba5b3c883706f61792e5364eac3fc2f1bf3c63987f391c9dcc3d"
+filename = "stage3-amd64-nomultilib-openrc-20261213T170451Z.tar.xz"
+sha512   = "48418ad7d9c058b457d227ed9f224fca6eaa35742bcb29c159954d1717771e40758ea50d0714dcbca2cd47c148a2e145fa0c7900cefbdb52f4d0480870583f5f"

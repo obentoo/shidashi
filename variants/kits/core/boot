@@ -3,10 +3,12 @@
 # LEAF set: a flat list of atoms (2026-09-09). See kits/core/base for the layering contract.
 
 sys-kernel/dracut
-#sys-kernel/gentoo-kernel
-sys-kernel/gentoo-kernel-bin
+# Bentoo's own kernel (CachyOS sources + Gentoo patches), pre-built, on the 6.18 LTS line
+# (story 035): base/portage/package.mask/kernel holds the line, since a dist-kernel's SLOT is
+# its full version. Until 2026-12 the images ran ::gentoo's gentoo-kernel-bin.
+sys-kernel/bentoo-kernel-bin
 # The kernel's prebuilt objtool links libopcodes from binutils-libs, which
-# gentoo-kernel-bin lists in BDEPEND only: merged as a binpkg, every external
+# the -bin dist-kernels (gentoo-kernel-bin, then bentoo-kernel-bin) list in BDEPEND only: merged as a binpkg, every external
 # module build then dies in linux-mod-r1's objtool check (virtualbox-modules,
 # 2026-10-08). The installed system rebuilds modules too, so it ships.
 sys-libs/binutils-libs
