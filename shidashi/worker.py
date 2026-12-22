@@ -538,10 +538,17 @@ def select_fork_points(names: Sequence[str], keys: Collection[str]) -> tuple[lis
     of ``keys``, in their order, and how many did not. Pure.
 
     ``names`` may be paths (host or worker): only the last component is matched, so
-    a directory never makes a fork point look restorable (R3.1, R3.5).
+    a directory never makes a fork point look restorable (R3.1, R3.5). A worker's list is
+    its own answer: only a name a fork point can have is kept, never a ``.….tmp``.
     """
     markers = tuple(f"-{key}-" for key in keys)
-    kept = [name for name in names if any(m in PurePosixPath(name).name for m in markers)]
+    kept = []
+    for name in names:
+        base = PurePosixPath(name).name
+        if base.startswith(".") or not base.endswith(".tar"):
+            continue
+        if any(marker in base for marker in markers):
+            kept.append(name)
     return kept, len(names) - len(kept)
 
 

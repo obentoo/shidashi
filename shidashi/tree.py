@@ -21,6 +21,7 @@ locally (like the stage3) and extracted once under ``cache/repos/``.
 import datetime
 import hashlib
 import json
+import re
 import shutil
 import subprocess
 import tarfile
@@ -54,6 +55,15 @@ class TreePin(BaseModel):
     base_url: str
     sha512: str
 
+    @field_validator("date")
+    @classmethod
+    def _plain_day(cls, value: str) -> str:
+        # it becomes part of a cache path, and an ISO's build.json can name it
+        if not re.fullmatch(r"[0-9]{8}", value):
+            raise ValueError(f"date must be YYYYMMDD, got {value!r}")
+        datetime.datetime.strptime(value, "%Y%m%d")
+        return value
+
     @property
     def filename(self) -> str:
         return f"gentoo-{self.date}.tar.xz"
@@ -69,7 +79,6 @@ def load_tree_pin(seeds_dir: Path) -> TreePin:
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
         pin = TreePin(**data)
-        _ = pin.day
     except (OSError, tomllib.TOMLDecodeError, TypeError, ValueError) as err:
         raise TreeError(f"cannot read the ::gentoo pin {path}: {err}") from err
     return pin
@@ -208,6 +217,22 @@ class OverlayPin(BaseModel):
     url: str
     commit: str
 
+    @field_validator("name")
+    @classmethod
+    def _plain_name(cls, value: str) -> str:
+        # it becomes part of a cache path, and an ISO's build.json can name it
+        if not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_-]*", value):
+            raise ValueError(f"overlay name {value!r} is not a plain repository name")
+        return value
+
+    @field_validator("url")
+    @classmethod
+    def _plain_url(cls, value: str) -> str:
+        # git would read one that starts with "-" as an option
+        if not value.startswith(("https://", "file://")):
+            raise ValueError(f"overlay url must be https:// or file://, got {value!r}")
+        return value
+
     @field_validator("commit")
     @classmethod
     def _full_hash(cls, value: str) -> str:
@@ -279,9 +304,9 @@ def ensure_overlay(pin: OverlayPin, *, cache_dir: Path, download: bool = True) -
         if not download:
             raise TreeError(f"--no-download: {pin.name} commit {pin.commit} is not in {gitdir}")
         progress.current().note(f"fetching {pin.name} {pin.commit[:12]}")
-        fetched = _git(
-            ["--git-dir", str(gitdir), "fetch", "--quiet", "--depth", "1", pin.url, pin.commit]
-        )
+        # "--": the URL is never an option, whatever a pin holds
+        fetch = ["fetch", "--quiet", "--depth", "1", "--", pin.url, pin.commit]
+        fetched = _git(["--git-dir", str(gitdir), *fetch])
         if fetched.returncode != 0:
             raise TreeError(
                 f"cannot fetch {pin.name} {pin.commit} from {pin.url}: {fetched.stderr.strip()}"

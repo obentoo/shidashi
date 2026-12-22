@@ -11,6 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 
 from shidashi import binhost, config
+from shidashi.trusted_paths import leaves_root
 
 
 @dataclass
@@ -50,6 +51,9 @@ def quarantine_paths(pkgdir: Path, root: Path, paths: Iterable[str]) -> Quaranti
         source = binhost.safe_path(pkgdir, rel)
         if not source.exists():
             continue
+        if leaves_root(pkgdir, source):
+            outcome.failure = f"{source} leads out of the pool through a link"
+            break
         target = _free_target(root, rel)
         try:
             target.parent.mkdir(parents=True, exist_ok=True)

@@ -53,6 +53,7 @@ from shidashi.resolve import apply_portage, apply_rootfs, bind_repos, install_se
 from shidashi.seed import Stage3Pointer, extract_stage3, fetch_stage3, load_pointer
 from shidashi.state import PhaseDiff
 from shidashi.tree import load_pin_id, pinned_repos
+from shidashi.trusted_paths import UntrustedPathError, ensure_scratch
 from shidashi.update import run_update
 
 __all__ = [
@@ -129,12 +130,19 @@ def _require_root() -> None:
     The first thing :meth:`Factory.build` and :meth:`Factory.build_stepwise`
     call — **before** any fetch/extraction/state I/O. Shidashi never
     escalates privileges on its own; the message is actionable and mentions ``root``.
+
+    Then the scratch directory, before anything is written there: one another user
+    controls is refused (:func:`shidashi.trusted_paths.ensure_scratch`).
     """
     if os.geteuid() != 0:
         raise FactoryError(
             "shidashi factory requires root (systemd-nspawn + stage3 extraction); "
             "run it as root — Shidashi does not escalate privileges on its own"
         )
+    try:
+        ensure_scratch()
+    except UntrustedPathError as err:
+        raise FactoryError(str(err)) from err
 
 
 def _fresh_seed(rootfs: Path, pointer: Stage3Pointer, *, download: bool) -> None:

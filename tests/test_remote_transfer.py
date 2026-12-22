@@ -123,6 +123,24 @@ def test_rsync_argv_pull_puts_the_worker_side_first(rem: Any) -> None:
     assert not any(a.startswith("--delete") for a in argv)
 
 
+def test_rsync_argv_pull_refuses_links_and_special_files_and_push_does_not(rem: Any) -> None:
+    refused = {"--no-links", "--no-devices", "--no-specials"}
+    assert refused <= set(remote.rsync_argv(rem, ["/w/x/"], "/c/x/", push=False))
+    assert not refused & set(remote.rsync_argv(rem, ["/c/x/"], "/w/x/", push=True))
+
+
+def test_a_pull_leaves_a_worker_symlink_behind(fw: FakeWorker, tmp_path: Path) -> None:
+    pool = fw.work / "cache" / "x"
+    pool.mkdir(parents=True)
+    (pool / "real").write_text("content", encoding="utf-8")
+    (pool / "link").symlink_to(tmp_path / "victim")
+    back = tmp_path / "back"
+    argv = remote.rsync_argv(fw.remote(), ["/mnt/work/cache/x/"], f"{back}/", push=False)
+    done = subprocess.run(argv, capture_output=True, text=True)
+    assert done.returncode == 0, done.stderr
+    assert [p.name for p in back.iterdir()] == ["real"]
+
+
 def test_rsync_argv_caps_the_rate_with_bwlimit(rem: Any) -> None:
     argv = remote.rsync_argv(rem, ["/c/x/"], "/mnt/work/cache/x/", push=True, bwlimit=500)
     assert option_values(argv, "--bwlimit") == ["500"]

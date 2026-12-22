@@ -29,6 +29,7 @@ import pydantic
 from shidashi.bootstrap import natural_key
 from shidashi.phases import FactoryError
 from shidashi.recipe import ResolvedRecipe
+from shidashi.trusted_paths import open_fresh
 
 #: Beside the binpkgs; Portage ignores dotfiles in PKGDIR.
 FINGERPRINT_FILE = ".shidashi-generation.json"
@@ -260,6 +261,15 @@ def successor_pkgdir(
     return pkgdir.parent / name
 
 
+def _write_fingerprint(path: Path, fingerprint: GenerationFingerprint) -> None:
+    """Replace ``path`` whole, through a fresh sibling: a container and a worker can both
+    leave a link under either name."""
+    tmp = path.with_name(f".{path.name}.tmp")
+    with open_fresh(tmp) as out:
+        out.write(fingerprint.model_dump_json(indent=1).encode() + b"\n")
+    os.replace(tmp, path)
+
+
 def check_or_record(
     pkgdir: Path, current: GenerationFingerprint, *, after_phase: str | None = None
 ) -> bool:
@@ -276,9 +286,15 @@ def check_or_record(
     refused; any other accept leaves the file byte for byte.
     """
     path = pkgdir / FINGERPRINT_FILE
+    if path.is_symlink():
+        raise FactoryError(
+            f"the generation fingerprint {path} is a symbolic link; Shidashi never writes one. "
+            "Find out who left it before removing it",
+            phase="generation",
+        )
     if not path.is_file():
         pkgdir.mkdir(parents=True, exist_ok=True)
-        path.write_text(current.model_dump_json(indent=1) + "\n", encoding="utf-8")
+        _write_fingerprint(path, current)
         return True
     try:
         recorded = GenerationFingerprint.model_validate(
@@ -292,9 +308,7 @@ def check_or_record(
     if not differences:
         raised = _raised_floor(recorded, current)
         if raised != recorded:
-            tmp = path.with_name(f".{path.name}.tmp")
-            tmp.write_text(raised.model_dump_json(indent=1) + "\n", encoding="utf-8")
-            os.replace(tmp, path)
+            _write_fingerprint(path, raised)
         return False
     successor = successor_pkgdir(pkgdir, current, differences)
     detail = "; ".join(f"{k}: {a!r} -> {b!r}" for k, (a, b) in differences.items())

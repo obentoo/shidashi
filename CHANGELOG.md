@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- **`vm start --dev` takes only plain values from an ISO's `build.json`.** The snapshot date,
+  the overlay names and URLs and the commit reached git and host paths unchecked, so the
+  author of an ISO could run a command on the host before the VM started. Update before you
+  start a dev VM from an ISO somebody else built.
+- **A pull from a worker brings regular files and directories only**, and the generation
+  fingerprint, the fork points and both quarantines no longer follow a symbolic link left
+  in the cache. A compromised worker could make a root build on the host write outside it.
+- **A build refuses a scratch directory another user controls.** `/var/tmp/shidashi` is a
+  fixed name any local user could create first. Root's own, and under `sudo` the invoking
+  user's, are accepted when nobody else can write to them.
+
 ## [0.7.0] - 2026-12-22
 
 The images and the worker move to Python 3.15 and to Bentoo's own kernel on the 6.18 LTS line.

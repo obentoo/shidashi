@@ -224,3 +224,26 @@ def test_handed_pins_named_by_another_id_are_refused(tmp_path: Path) -> None:
         iso_pins.handed_pins(block)
     del block["id"]  # the id is a check, not a requirement
     assert iso_pins.handed_pins(block).tree.sha512 == "cd" * 64
+
+
+@pytest.mark.parametrize(
+    "part",
+    [
+        {"gentoo": {**_GENTOO, "date": "20261101/../../x"}},
+        {"overlays": {"bentoo": {"url": "--upload-pack=true", "commit": "a" * 40}}},
+        {"overlays": {"../x": {"url": "https://example.org/x.git", "commit": "a" * 40}}},
+    ],
+    ids=["date-path", "url-option", "name-path"],
+)
+def test_an_iso_block_that_names_more_than_pins_is_refused(
+    part: dict[str, Any], tmp_path: Path
+) -> None:
+    """The author of an ISO chooses these values: they reach git and host paths."""
+    block = {"gentoo": _GENTOO, "overlays": {}, **part}
+    with pytest.raises(iso_pins.IsoPinsError, match="unreadable pins block"):
+        iso_pins.read_iso_pins({"pins": block}, repo=tmp_path)
+
+
+def test_an_iso_commit_that_is_no_hash_never_reaches_git(tmp_path: Path) -> None:
+    with pytest.raises(iso_pins.IsoPinsError, match="no commit hash"):
+        iso_pins.read_iso_pins({"repository": {"commit": "--output=x"}}, repo=tmp_path)

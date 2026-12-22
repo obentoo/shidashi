@@ -32,6 +32,7 @@ import time
 from collections.abc import Callable, Mapping, Sequence
 from enum import StrEnum
 from pathlib import Path
+from typing import IO
 
 import pydantic
 
@@ -53,6 +54,7 @@ from shidashi.resolve import _atom_from_ebuild_line, _iter_atom_lines, apply_por
 from shidashi.seed import ROOTFS_TAR_FLAGS
 from shidashi.state import EmergePlanEntry, PhaseDiff
 from shidashi.tree import load_pin_id
+from shidashi.trusted_paths import leaves_root, open_fresh
 
 _USE_BREAK_FILE = ("etc", "portage", "package.use", "zz-shidashi-use-break")
 
@@ -851,7 +853,10 @@ def snapshot_fork_point(rootfs: Path, dest: Path) -> Path:
     tmp = dest.with_name(f".{dest.name}.tmp")
     progress.current().note(f"writing {dest.name}")
     try:
-        _tar(["--create", "--file", str(tmp), "--directory", str(rootfs), *ROOTFS_TAR_FLAGS, "."])
+        # tar writes to the descriptor: by name it would follow a link left at tmp
+        with open_fresh(tmp) as out:
+            create = ["--create", "--file=-", "--directory", str(rootfs)]
+            _tar([*create, *ROOTFS_TAR_FLAGS, "."], stdout=out)
         os.replace(tmp, dest)
     except BaseException:
         tmp.unlink(missing_ok=True)
@@ -865,8 +870,14 @@ def restore_fork_point(tarball: Path, rootfs: Path) -> None:
     _tar(["--extract", "--file", str(tarball), "--directory", str(rootfs), *ROOTFS_TAR_FLAGS])
 
 
-def _tar(args: list[str]) -> None:
-    result = subprocess.run(["tar", *args], capture_output=True, text=True, check=False)
+def _tar(args: list[str], *, stdout: IO[bytes] | None = None) -> None:
+    result = subprocess.run(
+        ["tar", *args],
+        stdout=subprocess.PIPE if stdout is None else stdout,
+        stderr=subprocess.PIPE,
+        text=True,
+        check=False,
+    )
     if result.returncode != 0:
         raise FactoryError(f"tar {args[0]} failed: {result.stderr.strip()}", phase="fork-point")
 
@@ -1175,6 +1186,8 @@ def quarantine_binpkgs(
             # moved by a run that stopped before its reindex: the index still
             # names it, and the reindex below is what that run owes
             continue
+        if leaves_root(pkgdir, source):
+            raise FactoryError(f"{source} leads out of the PKGDIR through a link", phase=phase)
         target = root / instance.path.split("/", 1)[0] / Path(instance.path).name
         serial = 1
         while target.exists():  # an earlier quarantine of the same file name
