@@ -30,6 +30,21 @@ def _runs_in_tmp(tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.M
 
 
 @pytest.fixture(autouse=True)
+def _scratch_in_tmp(
+    tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A test that names no scratch gets a temporary one, never the real /var/tmp/shidashi,
+    which a build now creates up front. The user running the suite counts as trusted: a
+    test that fakes euid 0 still owns its ``tmp_path`` as itself. tests/test_trusted_paths.py
+    tests the real ``trusted_uids``."""
+    from shidashi import trusted_paths
+
+    monkeypatch.setenv("SHIDASHI_SCRATCH", str(tmp_path_factory.mktemp("scratch") / "shidashi"))
+    real, me = trusted_paths.trusted_uids, os.getuid()
+    monkeypatch.setattr(trusted_paths, "trusted_uids", lambda: real() | {me})
+
+
+@pytest.fixture(autouse=True)
 def _registry_in_tmp(
     tmp_path_factory: pytest.TempPathFactory, monkeypatch: pytest.MonkeyPatch
 ) -> None:

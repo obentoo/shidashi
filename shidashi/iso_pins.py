@@ -17,6 +17,7 @@ block: :func:`pins_block` writes it, :func:`handed_pins` reads it. An ISO that n
 own pins must agree with the ones handed in -- neither is silently preferred.
 """
 
+import re
 import subprocess
 import tempfile
 from collections.abc import Mapping, Sequence
@@ -163,6 +164,8 @@ def _from_commit(repository: object, repo: Path) -> IsoPins:
             "the ISO's build.json names neither its pins nor the commit that built it; "
             "assemble a new ISO"
         )
+    if not re.fullmatch(r"[0-9a-f]{40}", commit):  # never an option or a path to git
+        raise IsoPinsError(f"the ISO's build.json names no commit hash: {commit!r}")
     edited = _edited_seeds(repository)
     if edited:
         raise IsoPinsError(

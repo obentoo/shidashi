@@ -29,6 +29,7 @@ from shidashi.recipe import TOOLBOX_STAGE
 from shidashi.seed import SeedError, load_pointer
 from shidashi.toolbox import ToolboxError
 from shidashi.tree import load_pin_id, pinned_repos
+from shidashi.trusted_paths import UntrustedPathError, ensure_scratch
 
 app = typer.Typer(no_args_is_help=True, help="The build pool: classify, trim and publish binpkgs.")
 
@@ -86,7 +87,10 @@ def _toolbox_for(
             f"no toolbox for {arch}/{init} at {tarball}; build it first: "
             f"shidashi factory {arch} {TOOLBOX_STAGE} {init}"
         )
-    root = config.scratch_dir() / "toolbox" / f"{arch}-{init}"
+    try:
+        root = ensure_scratch() / "toolbox" / f"{arch}-{init}"
+    except UntrustedPathError as err:
+        raise BinhostError(str(err)) from err
     try:
         stack.enter_context(toolbox.using(tarball, root))
     except (OSError, ToolboxError) as err:

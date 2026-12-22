@@ -151,7 +151,8 @@ always uses its own `variants/` and `seeds/`, even with the package installed;
 | `/var/tmp/shidashi` | scratch: build rootfs, logs, VM sessions | `SHIDASHI_SCRATCH` |
 | `/tmp/shidashi-vm-cids` | vsock CID locks shared by every VM boot on the host | `SHIDASHI_CID_LOCKS` |
 
-`--work-dir DIR` puts all three under one directory instead. `shidashi vm test` keeps its
+`--work-dir DIR` puts all three under one directory instead. A build refuses a scratch directory that
+another user owns or can write to. `shidashi vm test` keeps its
 session (SSH key, QMP socket) in the scratch too: when that directory cannot be written — a
 `/var/tmp/shidashi` left by a root build, say — it stops before booting and names
 `--work-dir` and `SHIDASHI_SCRATCH` as the way out.

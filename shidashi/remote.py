@@ -237,7 +237,8 @@ def rsync_argv(
     reverse. A push keeps an interrupted file (``--partial``) to resume it. A pull
     writes into a host cache shared with root's builds: it keeps an interrupted file in
     ``.rsync-partial/`` (never a truncated file under its final name) and sets no
-    times, permissions or group on host directories it does not own. ``dry_run``:
+    times, permissions or group on host directories it does not own. It brings regular
+    files and directories only. ``dry_run``:
     the same transfer with ``--dry-run --stats`` -- nothing is written, and the stats
     report its ``Total transferred file size``.
     """
@@ -250,6 +251,10 @@ def rsync_argv(
             "--omit-dir-times",
             "--no-perms",
             "--no-group",
+            # nothing pulled is a link, and one would redirect a later write of root's
+            "--no-links",
+            "--no-devices",
+            "--no-specials",
         ]
     if mkpath:
         argv.append("--mkpath")

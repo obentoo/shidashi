@@ -78,6 +78,7 @@ from shidashi.system import (
 # a module global the tests replace (and read back): exported explicitly
 from shidashi.system import load_system_config as load_system_config
 from shidashi.tree import load_pin_id, pinned_repos
+from shidashi.trusted_paths import UntrustedPathError, ensure_scratch
 
 __all__ = ["Assembler", "AssemblerError"]
 
@@ -127,12 +128,19 @@ def _require_root() -> None:
     fetch/extraction — mirroring :func:`shidashi.factory._require_root` (R8.1):
     nspawn + stage3 extraction + dracut require root and Shidashi never escalates
     privileges on its own.
+
+    Then the scratch directory, before anything is written there: one another user
+    controls is refused (:func:`shidashi.trusted_paths.ensure_scratch`).
     """
     if os.geteuid() != 0:
         raise AssemblerError(
             "shidashi assemble requires root (systemd-nspawn + stage3 extraction + dracut); "
             "run as root — Shidashi does not escalate privileges on its own"
         )
+    try:
+        ensure_scratch()
+    except UntrustedPathError as err:
+        raise AssemblerError(str(err)) from err
 
 
 #: The stage3's leftovers out of the image. ``--with-bdeps=n``: an ISO carries

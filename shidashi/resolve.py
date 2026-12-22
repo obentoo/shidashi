@@ -24,6 +24,7 @@ from pydantic import BaseModel, ConfigDict
 from shidashi import audit, config, seed
 from shidashi.container import CommandResult, Container
 from shidashi.recipe import INCLUDE_SET_PREFIX, ResolvedRecipe, stage_layer
+from shidashi.trusted_paths import UntrustedPathError, ensure_scratch
 
 _STRICT = ConfigDict(frozen=True, extra="forbid")
 
@@ -766,6 +767,10 @@ def pretend_resolve(
             "shidashi pretend requires root (systemd-nspawn + stage3 extraction); "
             "run as root -- Shidashi does not escalate privileges by itself"
         )
+    try:
+        ensure_scratch()
+    except UntrustedPathError as err:
+        raise ResolveError(str(err)) from err
 
     # a local import avoids an import cycle (cli imports resolve in group 6).
     from shidashi.cli import _resolve

@@ -209,3 +209,42 @@ def test_the_overlay_directory_is_readable_by_the_portage_user(tmp_path: Path) -
         )
         == "0o755"
     )
+
+
+@pytest.mark.parametrize(
+    "date", ["20261201/../../../home/user", "2026-12-01", "20261301", "", "20261201\n"]
+)
+def test_a_snapshot_date_is_a_plain_day(date: str) -> None:
+    """It names a cache directory, and an ISO's build.json can carry it."""
+    with pytest.raises(ValueError, match="date"):
+        TreePin(date=date, base_url="https://example.org", sha512="0" * 128)
+
+
+@pytest.mark.parametrize("url", ["--upload-pack=true", "-c", "ext::true", "/tmp/repo", ""])
+def test_an_overlay_url_is_never_a_git_option_or_helper(url: str) -> None:
+    with pytest.raises(ValueError, match="overlay url"):
+        OverlayPin(name="bentoo", url=url, commit="a" * 40)
+
+
+@pytest.mark.parametrize("name", ["../x", "/abs", "a/b", "..", "-x", ""])
+def test_an_overlay_name_is_never_a_path(name: str) -> None:
+    with pytest.raises(ValueError, match="overlay name"):
+        OverlayPin(name=name, url="https://example.org/x.git", commit="a" * 40)
+
+
+def test_git_stops_reading_options_before_the_overlay_url(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from shidashi import tree
+
+    calls: list[list[str]] = []
+
+    def _git(args: list[str]) -> subprocess.CompletedProcess[str]:
+        calls.append(args)
+        return subprocess.CompletedProcess(args, 1, "", "refused")
+
+    monkeypatch.setattr(tree, "_git", _git)
+    pin = OverlayPin(name="bentoo", url="https://example.org/x.git", commit="a" * 40)
+    with pytest.raises(TreeError):
+        ensure_overlay(pin, cache_dir=tmp_path)
+    assert calls[-1][-3:] == ["--", pin.url, pin.commit]

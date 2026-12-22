@@ -84,6 +84,7 @@ from shidashi.seed import SeedError, load_pointer
 from shidashi.state import PhaseDiff
 from shidashi.system import ConfigurationError
 from shidashi.toolbox import ToolboxError
+from shidashi.trusted_paths import UntrustedPathError, ensure_scratch
 from shidashi.world import StaleWorldError
 
 app = typer.Typer(
@@ -159,7 +160,8 @@ def _require_build_host() -> None:
     """Refuse to start a build on a host that lacks what it needs (:mod:`shidashi.doctor`)."""
     try:
         doctor.require_build_host(config.scratch_dir())
-    except doctor.DoctorError as err:
+        ensure_scratch()
+    except (doctor.DoctorError, UntrustedPathError) as err:
         _err_console.print(f"[bold red]error:[/bold red] {escape(str(err))}")
         raise typer.Exit(1) from err
 
