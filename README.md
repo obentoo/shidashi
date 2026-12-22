@@ -38,7 +38,7 @@ The full architecture is in **[OVERVIEW.md](OVERVIEW.md)**.
 | Package Factory (stage3 → binpkgs) | ✅ implemented and tested |
 | ISO Assembler (binpkgs → live ISO) | ✅ implemented and tested |
 | Boot test (`shidashi vm test`, BIOS + UEFI) | ✅ the `kde` and `minimal` ISOs pass |
-| Weekly release (every Sunday, 01:00 UTC) | 🚧 unsigned release built on the worker by `lab/weekly-lab.sh`, started by a host timer; first green cycle not recorded yet. `release sign` and `release upload` (Cloudflare R2) implemented and tested; first public release not recorded yet |
+| Weekly release (every Sunday, 01:00 UTC) | ✅ built on the worker by `lab/weekly-lab.sh`, started by a host timer (paused until gnome builds on Python 3.15), then signed and uploaded by hand with `release sign` and `release upload`. First announced release: [2026.12.22](https://obentoo.org/download/) (minimal and kde) |
 
 Lint, types and tests run on every pull request. The roadmap is in
 [OVERVIEW.md §17](OVERVIEW.md#17-development-roadmap).

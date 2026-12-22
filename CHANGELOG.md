@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-22
+
+The images and the worker move to Python 3.15 and to Bentoo's own kernel on the 6.18 LTS line.
+Release 2026.12.22 (minimal and kde), the first announced one, was built from this code.
+
+### Changed
+
+- **Python 3.15 in every image and in the worker** (`PYTHON_TARGETS="python3_15"`). The host
+  and a worker must run the same Python minor: a worker job ships the host's venv, and a
+  worker still on an image with only Python 3.14 refuses it. Provision a new worker image
+  together with the host's move. (#21)
+- **`sys-kernel/bentoo-kernel-bin` instead of `gentoo-kernel-bin`**, held on the 6.18 LTS line
+  by `package.mask/kernel`, in the images and in the worker. `::gentoo`'s
+  `virtual/dist-kernel` is masked: it does not accept this kernel and would pull a second
+  one. (#21)
+- **The pins move to 2026-12-14.** `::gentoo` 20261214, `::bentoo` 091f9f7 (the last commit of
+  that UTC day) and stage3 20261213T170451Z for both inits. `package.mask/rust` now names
+  Rust 1.100.1, which the pinned `rust.eclass` does not know; review it and
+  `package.mask/kernel` at every re-pin. (#21)
+- **Dependencies refreshed**: typer 0.29.5, packaging 26.4, pyyaml 6.0.5 and the development
+  tools. (#13, #17, #18, #19, #20)
+
+### Fixed
+
+- **`lab/weekly-lab.sh` rebuilds a missing or broken `.venv`** from `uv.lock` before the
+  cycle. The cycle of 2026-12-12 died on a missing one, and a host Python upgrade leaves one
+  whose interpreter is gone. (#21)
+- **A pull into a host directory that does not exist yet works on rsync 3.2.8** (Ubuntu
+  24.04): its measuring dry run failed with `change_dir ... failed`. (#14)
+
+### Known issues
+
+- **The gnome image does not build on these pins**: several `::gentoo` packages it needs do
+  not support `python3_15` yet.
+
 ### Removed
 
 - **Story 032's weekly release on a GitHub runner in the builder VM.** It never ran: the
@@ -753,7 +788,8 @@ stage by stage.
   overlays are pinned; a generation fingerprint keeps binpkgs of two toolchains apart;
   every run leaves an audit trail.
 
-[Unreleased]: https://github.com/obentoo/shidashi/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/obentoo/shidashi/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/obentoo/shidashi/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/obentoo/shidashi/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/obentoo/shidashi/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/obentoo/shidashi/compare/v0.3.0...v0.4.0
