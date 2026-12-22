@@ -1,11 +1,15 @@
 # The kernel line of every image and the worker (story 035, 2026-12-21): Bentoo's own
 # sys-kernel/bentoo-kernel-bin on the 6.18 LTS line. A dist-kernel's SLOT is its full
-# version (kernel-install.eclass: SLOT="${PV}"), so a slot atom cannot hold a line; these
-# masks do. virtual/dist-kernel is masked too: every out-of-tree module depends on it, and
-# a 6.19+ virtual from either repository would ask for a kernel outside the line.
+# version (SLOT="${PV}" in the ebuild), so a slot atom cannot hold a line; these masks do.
 #
-# Moving to the next LTS is a decision, not a bump: change the three bounds together and
-# check the out-of-tree modules (r8168 on the worker, nvidia-drivers, zfs) support it.
+# Moving to the next LTS is a decision, not a bump: change the bounds together and check
+# the out-of-tree modules (r8168 on the worker, nvidia-drivers, zfs) support it.
 >=sys-kernel/bentoo-kernel-bin-6.19
 >=sys-kernel/bentoo-kernel-6.19
 >=virtual/dist-kernel-6.19
+# Every out-of-tree module depends on virtual/dist-kernel. ::gentoo's does not accept
+# bentoo-kernel-bin and may be ahead of it (20261214 has 6.18.68, ::bentoo 091f9f7 has the
+# kernel at 6.18.67), so it would pull a second, ::gentoo kernel into the image. ::bentoo
+# ships a virtual for each of its kernels.
+virtual/dist-kernel::gentoo
+sys-kernel/gentoo-kernel-bin

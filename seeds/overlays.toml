@@ -13,6 +13,8 @@
 #
 # Pin the overlay to the SAME DAY as the ::gentoo snapshot and bump both
 # together: an overlay newer than the tree asks for versions the tree lacks.
+# Then review variants/base/portage/package.mask/{rust,kernel}: both depend on what the two
+# pins carry (a stale Rust mask cost a build on 2026-11-09 and again on 2026-12-21).
 
 # 2026-12-21 (story 035): the last first-parent commit of master on 2026-12-14 (UTC), the day of
 # gentoo-20261214.
