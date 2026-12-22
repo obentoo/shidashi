@@ -206,10 +206,10 @@ def test_keep_names_the_build_oven_runtime_and_the_rescue_kit() -> None:
     assert missing == [], f"keep lacks {missing}"
 
 
-def test_keep_holds_python_3_14_and_a_binary_kernel() -> None:
+def test_keep_holds_python_3_15_and_a_binary_kernel() -> None:
     keep = _slim().keep
-    assert any(_package(a) == "dev-lang/python" and "3.14" in a for a in keep), keep
-    kernels = [a for a in keep if _package(a).startswith("sys-kernel/gentoo-kernel")]
+    assert any(_package(a) == "dev-lang/python" and "3.15" in a for a in keep), keep
+    kernels = [a for a in keep if _package(a) == "sys-kernel/bentoo-kernel-bin"]
     assert kernels, f"no kernel in keep: {keep}"
 
 
@@ -227,7 +227,7 @@ def test_keep_atoms_are_unique() -> None:
 # --- the commands the worker runs (R1.3) --------------------------------------------
 
 #: The build oven: sshd and its keys, the native job runner (systemd-run, bash, the
-#: venv's python3.14), the job's build tools, the work disk, the network, the
+#: venv's python3.15), the job's build tools, the work disk, the network, the
 #: identity units' python3 and the console entry's sudo.
 OVEN_COMMANDS = (
     "sshd",
@@ -237,7 +237,7 @@ OVEN_COMMANDS = (
     "systemctl",
     "bash",
     "python3",
-    "python3.14",
+    "python3.15",
     "sudo",
     "podman",
     "git",
@@ -299,7 +299,7 @@ def test_hostile_a_command_is_matched_by_its_own_name_only() -> None:
     """Wrongly collapse: mkfs.btrfs is not btrfs, python3.14 is not python3, ss is
     not sshd -- each must be listed in its own right."""
     names = _command_names()
-    for one, other in (("btrfs", "mkfs.btrfs"), ("python3", "python3.14"), ("ss", "sshd")):
+    for one, other in (("btrfs", "mkfs.btrfs"), ("python3", "python3.15"), ("ss", "sshd")):
         assert one in names and other in names, (one, other)
 
 
@@ -430,7 +430,7 @@ def test_prune_removes_docs_headers_sources_catalogs_statics_and_compiler_intern
         # what the worker runs from
         "usr/local/lib/shidashi/kyomei_worker.py",
         "usr/local/bin/shidashi",
-        "usr/lib/python3.14/encodings/utf_8.py",
+        "usr/lib/python3.15/encodings/utf_8.py",
         "usr/lib/systemd/system/sshd.service",
         "usr/share/dbus-1/system.d/org.freedesktop.NetworkManager.conf",
         "usr/share/terminfo/l/linux",

@@ -39,9 +39,21 @@ shidashi() { "$REPO/.venv/bin/python" -c 'from shidashi.cli import app; app()' "
 say() { printf 'weekly-lab: %s\n' "$*"; }
 die() { printf 'weekly-lab: %s\n' "$*" >&2; exit 1; }
 
+# The venv is a gitignored artifact of the checkout, and its interpreter is the host's: on
+# 2026-12-12 the cycle died on a missing .venv, and a host Python upgrade leaves one whose
+# bin/python points at an interpreter that is gone. Both are rebuilt from the lockfile.
+ensure_venv() {
+  # -x follows the symlink: a venv whose interpreter is gone reads as missing
+  [ -x "$REPO/.venv/bin/python" ] && return 0
+  command -v uv >/dev/null || die "$REPO/.venv is missing or broken and uv is not on PATH to rebuild it"
+  say "rebuilding $REPO/.venv from uv.lock (uv sync --frozen)"
+  (cd "$REPO" && uv sync --frozen) || die "uv sync --frozen failed in $REPO"
+}
+
 weekly() {
   local out log dir rc=0
 
+  ensure_venv
   mkdir -p "$SHIDASHI_SCRATCH" || die "cannot create $SHIDASHI_SCRATCH"
   out=$(shidashi worker status 2>&1) || die "cannot read the workers' status: $out"  # one line per worker
   grep -qE "^$WORKER +reachable( |$)" <<<"$out" || die "$WORKER is not reachable; nothing was built: $out"
