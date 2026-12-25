@@ -2,9 +2,10 @@
 
 The script runs as root in the guest; here it runs for real under a temporary root
 (``SHIDASHI_GUEST_ROOT``) with the commands that need root or a guest stubbed on PATH:
-``mount``, ``mkfs.ext4`` and ``chown`` record their arguments, ``portageq`` answers the
-Bentoo paths, ``emaint`` writes an index and ``python3`` answers the binhost probe as
-``FAKE_PROBE`` says.
+``mount``, ``mkfs.ext4``, ``chown``, ``systemctl`` and ``sleep`` record their arguments,
+``portageq`` answers the Bentoo paths, ``emaint`` writes an index, ``nproc`` prints
+``FAKE_PROCESSORS`` and ``python3``, the binhost probe, fails ``FAKE_PROBE_FAILURES`` times
+before it answers.
 """
 
 import os
@@ -24,8 +25,22 @@ _STUBS = {
         'case "$2" in DISTDIR) echo /var/cache/distfiles;; PKGDIR) echo /var/cache/binpkgs;; esac'
     ),
     "emaint": 'mkdir -p "$PKGDIR" && : > "$PKGDIR/Packages"',
-    "python3": 'exit "${FAKE_PROBE:-0}"',
+    "systemctl": (
+        'echo "systemctl $*" >> "$STUB_LOG"\n[ "$1" != is-active ] || exit "$FAKE_RESOLVED"'
+    ),
+    "nproc": 'echo "$FAKE_PROCESSORS"',
+    "sleep": 'echo "sleep $*" >> "$STUB_LOG"',
+    "python3": (
+        'echo probe >> "$STUB_LOG"\n'
+        '[ "$(grep -c "^probe$" "$STUB_LOG")" -gt "$FAKE_PROBE_FAILURES" ]'
+    ),
 }
+
+#: ``MemTotal`` of a guest given 8G and 24G of memory: less than given, the kernel keeps some.
+_MEMTOTAL_8G = 8114020
+_MEMTOTAL_24G = 24609264
+#: More failures than any number of tries: a binhost that never answers.
+_NEVER = 1000
 
 _ISO_BINREPO = (
     "[gentoo]\npriority = 1\n"
@@ -40,7 +55,10 @@ def root(tmp_path: Path) -> Path:
     (r / "etc/portage/repos.conf").mkdir(parents=True)
     (r / "etc/portage/binrepos.conf").mkdir(parents=True)
     (r / "etc/portage/binrepos.conf/gentoobinhost.conf").write_text(_ISO_BINREPO)
+    (r / "etc/portage/make.conf").write_text('MAKEOPTS="-j32 -l32"\n')
     (r / "dev").mkdir()
+    (r / "proc").mkdir()
+    (r / "proc/meminfo").write_text(f"MemTotal:       {_MEMTOTAL_8G} kB\nMemFree: 1 kB\n")
     bin_dir = tmp_path / "bin"
     bin_dir.mkdir()
     for name, body in _STUBS.items():
@@ -51,7 +69,12 @@ def root(tmp_path: Path) -> Path:
 
 
 def _run(
-    root: Path, script: str, *, probe: int = 0
+    root: Path,
+    script: str,
+    *,
+    probe_failures: int = 0,
+    resolved: int = 0,
+    processors: int = 8,
 ) -> tuple[subprocess.CompletedProcess[str], list[str]]:
     log = root.parent / "stub.log"
     env = dict(os.environ)
@@ -59,7 +82,9 @@ def _run(
         PATH=f"{root.parent / 'bin'}:{env['PATH']}",
         SHIDASHI_GUEST_ROOT=str(root),
         STUB_LOG=str(log),
-        FAKE_PROBE=str(probe),
+        FAKE_PROBE_FAILURES=str(probe_failures),
+        FAKE_RESOLVED=str(resolved),
+        FAKE_PROCESSORS=str(processors),
     )
     done = subprocess.run(
         ["bash", "-c", script], capture_output=True, text=True, env=env, check=False
@@ -113,16 +138,76 @@ def test_a_local_pool_comes_first_and_the_reachable_iso_binhost_stays(root: Path
     ]
 
 
-def test_an_unreachable_iso_binhost_is_set_aside(root: Path) -> None:
-    done, _calls = _run(root, guest.setup_script(("gentoo", "bentoo"), local_pool=True), probe=1)
+def test_an_unreachable_iso_binhost_is_set_aside_and_said(root: Path) -> None:
+    script = guest.setup_script(("gentoo", "bentoo"), local_pool=True)
+    done, calls = _run(root, script, probe_failures=_NEVER)
     assert not (root / "etc/portage/binrepos.conf/gentoobinhost.conf").exists()
     assert (root / f"{guest.ISO_BINREPOS_ASIDE}/gentoobinhost.conf").is_file()
     assert [b["name"] for b in guest.parse_binhosts(done.stdout)] == ["bentoo-local"]
+    assert guest.parse_silent_binhosts(done.stdout) == [
+        {
+            "name": "gentoo",
+            "uri": "https://distfiles.gentoo.org/releases/amd64/binpackages/23.0/x86-64",
+        }
+    ]
+    # it was asked more than once, with a pause between two tries and none after the last
+    assert calls.count("probe") > 1
+    assert len([c for c in calls if c.startswith("sleep ")]) == calls.count("probe") - 1
+
+
+def test_one_lost_answer_does_not_cost_the_binhost(root: Path) -> None:
+    # 2026-12-25: one lost name lookup set it aside, and the VM compiled libclc instead
+    script = guest.setup_script(("gentoo", "bentoo"), local_pool=True)
+    done, _calls = _run(root, script, probe_failures=1)
+    assert done.returncode == 0, done.stderr
+    assert (root / "etc/portage/binrepos.conf/gentoobinhost.conf").is_file()
+    assert [b["name"] for b in guest.parse_binhosts(done.stdout)] == ["bentoo-local", "gentoo"]
+    assert guest.parse_silent_binhosts(done.stdout) == []
+
+
+def test_the_guest_resolver_takes_unsigned_answers_before_anything_is_fetched(root: Path) -> None:
+    done, calls = _run(root, guest.setup_script(("gentoo", "bentoo"), local_pool=False))
+    assert done.returncode == 0, done.stderr
+    assert (root / guest.RESOLVER_CONF).read_text() == "[Resolve]\nDNSSEC=no\n"
+    assert calls.index("systemctl restart systemd-resolved") < calls.index("probe")
+
+
+def test_a_guest_without_systemd_resolved_keeps_its_resolver(root: Path) -> None:
+    script = guest.setup_script(("gentoo", "bentoo"), local_pool=False)
+    done, calls = _run(root, script, resolved=3)  # is-active: the unit is not running
+    assert done.returncode == 0, done.stderr
+    assert not (root / guest.RESOLVER_CONF).exists()
+    assert "systemctl restart systemd-resolved" not in calls
+
+
+@pytest.mark.parametrize(
+    ("processors", "memtotal", "jobs"),
+    [
+        (12, _MEMTOTAL_24G, 12),  # what lab-ebuild asks for
+        (16, _MEMTOTAL_24G, 12),  # a worker's default: every thread, 24G
+        (4, _MEMTOTAL_24G, 4),
+        (8, _MEMTOTAL_8G, 4),  # this host's default
+        (8, 900000, 1),
+    ],
+)
+def test_make_jobs_fit_the_processors_and_the_memory(
+    root: Path, processors: int, memtotal: int, jobs: int
+) -> None:
+    (root / "proc/meminfo").write_text(f"MemTotal:       {memtotal} kB\n")
+    script = guest.setup_script(("gentoo", "bentoo"), local_pool=False)
+    done, _calls = _run(root, script, processors=processors)
+    assert done.returncode == 0, done.stderr
+    # make.conf is read top to bottom: the last assignment is the one in force
+    assert (root / "etc/portage/make.conf").read_text().splitlines() == [
+        'MAKEOPTS="-j32 -l32"',
+        f'MAKEOPTS="-j{jobs} -l{jobs}"',
+    ]
 
 
 def test_with_no_binhost_an_empty_pool_keeps_getbinpkg_quiet(root: Path) -> None:
     # emerge --getbinpkg with no binrepos prints a "!!!" line a build-log reader would chase
-    done, _calls = _run(root, guest.setup_script(("gentoo", "bentoo"), local_pool=False), probe=1)
+    script = guest.setup_script(("gentoo", "bentoo"), local_pool=False)
+    done, _calls = _run(root, script, probe_failures=_NEVER)
     assert done.returncode == 0, done.stderr
     empty = root / "mnt/work/empty-pool"
     assert (empty / "Packages").is_file()
