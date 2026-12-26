@@ -294,7 +294,8 @@ def start_dev(
     unless ``pins`` hands them in, which an ISO naming its own must agree with.
     A setup that fails powers the VM off before the error is raised. ``warn`` is told
     of each stash directory the ISO lookup would not search: the VM then boots an
-    older ISO than the user expects, which must not pass in silence. ``max_life``, in
+    older ISO than the user expects, which must not pass in silence. It is also told of
+    a binhost that did not answer: builds then take hours longer. ``max_life``, in
     hours from the moment the VM is ready, is enforced by the watchdog
     ``launch_watchdog`` starts; one that does not start fails the start like the setup.
     """
@@ -349,6 +350,12 @@ def start_dev(
         except BaseException:
             session.stop()
             raise
+    for silent in vm_dev_guest.parse_silent_binhosts(setup.stdout):
+        audit.current().event("vm.dev.binhost_silent", session=name, **silent)
+        warn(
+            f"the ISO's binhost {silent['name']} ({silent['uri']}) did not answer: "
+            "a package only it has is compiled in this VM"
+        )
     binhosts = vm_dev_guest.parse_binhosts(setup.stdout)
     dev = DevVm(name, cid, iso, pins.id, binhosts, directory, expires)
     audit.current().event("vm.dev", **dev.as_json())

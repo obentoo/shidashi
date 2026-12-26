@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- **A dev VM resolves names behind a router that does not relay DNSSEC signatures.** The
+  guest's systemd-resolved refused such answers at random, so the VM lost its binhost at the
+  start, compiled what it could have installed, and failed to download the rest. Its
+  signature check is now off in the VM; Manifests and binhost signatures are still verified.
+- **A dev VM asks the ISO's binhost four times before it goes without it**, and the start
+  warns when it does. One lost answer used to be enough, and nothing said so.
+- **`MAKEOPTS` fits the dev VM**: one job per processor, at least 2 GiB of memory for each.
+  The ISO's `-j32` made a 24G VM run out of memory while it compiled nodejs.
+
 ## [0.7.1] - 2026-12-22
 
 A security release: update before you start a dev VM from somebody else's ISO or pull from a

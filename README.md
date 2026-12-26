@@ -208,7 +208,15 @@ and overlay commits the ISO itself was built from (the ISO ships `/var/db/repos`
 formats a fresh work disk for `/var/tmp`, `DISTDIR` and `PKGDIR` (the live root is a
 small tmpfs), makes an empty `/var/db/repos/staged` repository above the pinned ones,
 and configures binhosts: the host's pool for the ISO's generation, then the ISO's own
-when it answers, else none. It prints one JSON line; exit 3 means there is no ISO to boot.
+when it answers, else none. The ISO's own is asked four times before it is set aside, and
+a start that sets it aside says so on stderr: from then on, packages only it has are compiled.
+It prints one JSON line; exit 3 means there is no ISO to boot.
+
+Two settings of the ISO are changed for a build host. `MAKEOPTS` becomes one job per
+processor, with at least 2 GiB of memory for each (`-j12` at 12 processors and 24G). And
+systemd-resolved stops asking for DNSSEC signatures: behind a router that does not relay
+them it refuses names at random, and downloads fail with "could not resolve host". Nothing
+fetched loses its check -- the trees' Manifests and the binhost's signature still hold.
 
 Without `--iso`, the ISO is the newest by the date in its file name among the releases
 (`/var/cache/shidashi/releases/<date>/`) and a stash kept outside the cache, so that

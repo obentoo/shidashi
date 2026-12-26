@@ -19,7 +19,7 @@ What the host does itself, because only it can:
 
 What changes on a worker: 24G of memory unless ``--memory`` says otherwise (the guest's
 RAM root grows with it), the worker's own thread count unless ``--cpus`` does (the
-guest's MAKEOPTS are fixed at ``-j32``: its processors are the limit), and a maximum
+guest sizes its MAKEOPTS to both, :mod:`shidashi.vm_dev_guest`), and a maximum
 life of 12 hours unless ``--max-life`` does -- a session nobody stops must not hold a
 worker's memory for ever. The session lives in ``/mnt/work/scratch/vm/<name>/``.
 

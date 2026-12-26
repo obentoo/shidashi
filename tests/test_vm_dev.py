@@ -224,6 +224,21 @@ def test_the_work_disk_is_new_on_every_start(tmp_path: Path, host: FakeTrees) ->
     assert not disk.exists()  # removed; ensure_disk (faked here) creates the new one
 
 
+def test_start_warns_of_a_binhost_that_did_not_answer(tmp_path: Path, host: FakeTrees) -> None:
+    class FakeSilentBinhost(FakeDevSession):
+        def run_command(self, command: str, *, timeout: float | None = 600) -> vm.GuestResult:
+            out = "shidashi-dev: binhost-silent gentoo https://binhost.example/x86-64\n"
+            return vm.GuestResult(command, 0, out, "", 1.0)
+
+    warnings: list[str] = []
+    dev = _start(tmp_path, session_factory=FakeSilentBinhost, warn=warnings.append)
+    assert dev.binhost == []
+    assert warnings == [
+        "the ISO's binhost gentoo (https://binhost.example/x86-64) did not answer: "
+        "a package only it has is compiled in this VM"
+    ]
+
+
 def test_a_failed_setup_powers_the_vm_off_and_says_why(
     tmp_path: Path, host: FakeTrees, monkeypatch: pytest.MonkeyPatch
 ) -> None:

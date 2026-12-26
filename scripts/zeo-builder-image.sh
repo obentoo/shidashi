@@ -107,7 +107,7 @@ stamp=$(head -n 1 "$gentoo/metadata/timestamp.chk")
 zeo_pf=$(git -C "$overlay" ls-tree --name-only HEAD app-editors/zeo/ |
 	sed -n 's#^app-editors/zeo/\(zeo-[0-9].*\)\.ebuild$#\1#p' | sort -V | tail -n 1)
 [[ -n $zeo_pf ]] || die 2 "no app-editors/zeo ebuild at ::bentoo $short"
-git -C "$overlay" ls-tree --name-only HEAD dev-lang/rust-bin/ | grep -qxF "dev-lang/rust-bin/rust-bin-$rust.ebuild" ||
+grep -qxF "dev-lang/rust-bin/rust-bin-$rust.ebuild" < <(git -C "$overlay" ls-tree --name-only HEAD dev-lang/rust-bin/) ||
 	die 2 "::bentoo $short has no dev-lang/rust-bin-$rust"
 tag="localhost/shidashi-zeo-builder:$(date -u +%Y%m%d)-$short"
 

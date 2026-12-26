@@ -10,6 +10,17 @@ The live medium is built to be installed, not to build on, and a manual test
   ``/var/log/portage``;
 - the medium's ``binrepos.conf`` is the stage3's -- Gentoo's generic x86-64 binhost.
 
+A run of ten builds on bentoo-lab (2026-12-25) found two more:
+
+- the medium's systemd-resolved runs with DNSSEC=allow-downgrade, systemd's built-in
+  default, and refuses the unsigned answers a home router relays: 93 of 100 names never
+  looked up before failed with "DNSSEC validation failed: no-signature", 0 of 200 with
+  DNSSEC=no. The guest is told not to ask for signatures. What it fetches is verified by
+  what the trees and the medium carry: Manifest hashes, the binhost's OpenPGP signature;
+- the medium's ``MAKEOPTS="-j32"`` is written for the machine that built it: nodejs lost
+  its compilers to the out-of-memory killer in a 24G guest. The guest gets one job per
+  processor and at least 2 GiB of memory for each, the Gentoo handbook's rule.
+
 It also makes ``/var/db/repos/staged``, the repository bentoolkit extracts a package
 directory into, with a priority above the pinned repositories.
 
@@ -19,7 +30,11 @@ priority, then the medium's binhost when it answers. With neither, an EMPTY loca
 measured on the guest, ``emerge --getbinpkg`` with no binrepos still builds from source but
 prints a ``!!!`` line, which a reader of the build log would chase for nothing.
 
-The script prints one ``shidashi-dev: binhost <name> <uri>`` line per binhost in use.
+The medium's binhost is asked more than once: set aside, it is gone for the VM's life, and
+every package only it has is compiled -- one lost answer is too little to decide that.
+
+The script prints one ``shidashi-dev: binhost <name> <uri>`` line per binhost in use and
+one ``shidashi-dev: binhost-silent <name> <uri>`` line per binhost it set aside.
 ``SHIDASHI_GUEST_ROOT`` prefixes every path it writes -- empty on a guest, a temporary
 directory in the tests, which run it for real with the root-only commands stubbed.
 """
@@ -38,7 +53,10 @@ POOL_TAG = "binpool"
 POOL_MOUNT = "/mnt/binpool"
 #: Where the medium's own binrepos files go when their binhost does not answer.
 ISO_BINREPOS_ASIDE = "etc/portage/binrepos.conf.aside"
+#: The guest's systemd-resolved setting that takes unsigned answers.
+RESOLVER_CONF = "etc/systemd/resolved.conf.d/shidashi-dev.conf"
 _RESULT = "shidashi-dev: binhost"
+_SILENT = "shidashi-dev: binhost-silent"
 _WORK = "/mnt/work"
 _REPO_NAME = re.compile(r"[a-z0-9][a-z0-9_-]*")
 #: One HEAD of the binhost's index, from the guest: what "available" means.
@@ -46,6 +64,11 @@ _PROBE = (
     "import sys, urllib.request as u; "
     "u.urlopen(u.Request(sys.argv[1].rstrip('/') + '/Packages', method='HEAD'), timeout=15)"
 )
+#: How often a binhost is asked before it is set aside, and the seconds between two tries.
+_PROBE_TRIES = 4
+_PROBE_PAUSE = 5
+#: The memory one compile job is given, in KiB as /proc/meminfo counts.
+_JOB_KIB = 2 * 1024 * 1024
 
 
 def setup_script(repos: Sequence[str], *, local_pool: bool) -> str:
@@ -92,17 +115,35 @@ printf "masters = {" ".join(repos)}\\nthin-manifests = true\\nsign-manifests = f
 bind staged {STAGED_DIR}
 printf "[{STAGED_REPO}]\\nlocation = {STAGED_DIR}\\npriority = {STAGED_PRIORITY}\\n" \\
   > "$R/etc/portage/repos.conf/zz-{STAGED_REPO}.conf"
+jobs=$(nproc)
+fits=$(awk '$1 == "MemTotal:" {{ print int(($2 + {_JOB_KIB} - 1) / {_JOB_KIB}) }}' \\
+  "$R/proc/meminfo")
+if [ "$fits" -lt "$jobs" ]; then jobs=$fits; fi
+printf 'MAKEOPTS="-j%s -l%s"\\n' "$jobs" "$jobs" >> "$R/etc/portage/make.conf"
+if command -v systemctl >/dev/null && systemctl is-active --quiet systemd-resolved; then
+  mkdir -p "$(dirname "$R/{RESOLVER_CONF}")"
+  printf "[Resolve]\\nDNSSEC=no\\n" > "$R/{RESOLVER_CONF}"
+  systemctl restart systemd-resolved
+fi
+answers() {{
+  for try in {" ".join(str(n) for n in range(1, _PROBE_TRIES + 1))}; do
+    if [ "$try" -gt 1 ]; then sleep {_PROBE_PAUSE}; fi
+    if python3 -c {shlex.quote(_PROBE)} "$1" >/dev/null 2>&1; then return 0; fi
+  done
+  return 1
+}}
 mapfile -t iso_confs < <(find "$R/etc/portage/binrepos.conf" -mindepth 1 -maxdepth 1 \\
   -type f -name '*.conf' | sort)
 {pool}
 for conf in "${{iso_confs[@]}}"; do
   name=$(sed -n 's/^\\[\\(.*\\)\\]$/\\1/p' "$conf" | head -n 1)
   uri=$(sed -n 's/^[[:space:]]*sync-uri[[:space:]]*=[[:space:]]*//p' "$conf" | head -n 1)
-  if python3 -c {shlex.quote(_PROBE)} "$uri" >/dev/null 2>&1; then
+  if answers "$uri"; then
     echo "{_RESULT} $name $uri"
   else
     mkdir -p "$R/{ISO_BINREPOS_ASIDE}"
     mv "$conf" "$R/{ISO_BINREPOS_ASIDE}/"
+    echo "{_SILENT} $name $uri"
   fi
 done
 if [ -z "$(find "$R/etc/portage/binrepos.conf" -mindepth 1 -maxdepth 1 -type f \\
@@ -116,10 +157,19 @@ fi
 
 
 def parse_binhosts(stdout: str) -> list[dict[str, str]]:
-    """The binhosts the script reported, in its order. Pure."""
+    """The binhosts in use the script reported, in its order. Pure."""
+    return _reported(stdout, _RESULT)
+
+
+def parse_silent_binhosts(stdout: str) -> list[dict[str, str]]:
+    """The binhosts the script set aside because they did not answer, in its order. Pure."""
+    return _reported(stdout, _SILENT)
+
+
+def _reported(stdout: str, mark: str) -> list[dict[str, str]]:
     found = []
     for line in stdout.splitlines():
-        if line.startswith(_RESULT + " "):
-            name, _, uri = line.removeprefix(_RESULT + " ").partition(" ")
+        if line.startswith(mark + " "):
+            name, _, uri = line.removeprefix(mark + " ").partition(" ")
             found.append({"name": name, "uri": uri})
     return found
